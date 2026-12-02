@@ -419,7 +419,12 @@ function advance(b, dt) {
 function drawFood(c) {
   if(foodTiles.size || dirtyFoodTiles.size)c.drawImage(foodCanvas,0,0);
   if(metalUsed){flushChrome();c.drawImage(metalSurface,0,0);}
-  if (markerUsed) c.drawImage(markerLayer, 0, 0);
+  if (markerUsed) {
+    c.save();
+    c.imageSmoothingEnabled = false;
+    c.drawImage(markerLayer, 0, 0);
+    c.restore();
+  }
   c.fillStyle = "#0009FF";
   c.font = 'normal 21px "Times New Roman", Times, serif';
   c.textAlign = "center";
@@ -509,6 +514,8 @@ function dropLetter(x, y) {
 }
 function paintFoodSection(stroke, x, y) {
   if (stroke.texture === "marker") paintMarker(stroke, x, y);
+  else if (stroke.texture === "pixel") paintPixel(stroke, x, y);
+  else if (stroke.texture === "pencil") paintPencil(stroke, x, y);
   else if (stroke.texture === "metal") paintMetal(stroke, x, y);
   else paintRibbon(stroke, x, y);
 }

@@ -514,4 +514,4 @@ html:has(body.workbench){overflow-y:auto}
 
 #markerFinish, #metalFinish { margin-top:14px; }
 #metalFinish label + label { margin-top:12px; }
-#markerColor, #metalTint { vertical-align:middle; width:36px; padding:1px; border:1px solid #bbb; background:white; }
+#pixelColor, #markerColor, #metalTint { vertical-align:middle; width:36px; padding:1px; border:1px solid #bbb; background:white; }

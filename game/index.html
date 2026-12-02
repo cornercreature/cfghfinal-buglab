@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta name="theme-color" content="#919191" />
     <title>Bug Lab · The Magic Plate</title>
-    <link rel="stylesheet" href="plate.css?v=7" />
+    <link rel="stylesheet" href="plate.css?v=8" />
   </head>
   <body>
     <main id="desktop" aria-label="Digi-spider research lab">
@@ -44,12 +44,20 @@
           <button data-texture="alphabet" aria-pressed="true">Alphabet</button>
           <button data-texture="flat" aria-pressed="false">Flat Color</button>
           <button data-texture="metal" aria-pressed="false">Metal</button><button data-texture="marker" aria-pressed="false">Marker</button>
+          <button data-texture="pencil" aria-pressed="false">Pencil</button><button data-texture="pixel" aria-pressed="false">Pixel</button>
         </div>
       <label id="foodSpacing">Letter spacing <output for="letterStep">32 px</output>
         <input id="letterStep" type="range" min="8" max="120" value="32" aria-label="Letter spacing">
       </label>
         <div id="flatControls" hidden>
           <label>Brush width <output for="foodWidth">24 px</output><input type="range" id="foodWidth" min="4" max="100" value="24" aria-label="Brush width"></label>
+          <div id="pixelFinish" hidden>
+            <label>Pixel size <output for="pixelSize">8 px</output><input id="pixelSize" aria-label="Pixel size" type="range" min="1" max="32" value="8"></label>
+            <label>Pixel color <input id="pixelColor" type="color" value="#171717"></label>
+          </div>
+          <div id="pencilFinish" hidden>
+            <label>Lightness <output for="pencilLightness">13%</output><input id="pencilLightness" aria-label="Lightness" type="range" min="0" max="100" value="13"></label>
+          </div>
           <div id="markerFinish" hidden><label>Marker ink <input id="markerColor" type="color" value="#a05bc1"></label></div>
           <div id="metalFinish" hidden>
             <label>Metal tint <input id="metalTint" type="color" value="#ffffff"></label>
@@ -153,7 +161,7 @@
           <dt>Essential oil</dt><dd>Use the droplet button and drag to erase trails down to the original surface. Spiders avoid each fresh section until its fade time runs out, then they can draw across it again.</dd>
           <dt>Food</dt>
           <dd>
-            Press F or use the round button at lower right, then choose Alphabet, Flat Color, Metal, or Marker. Drag to scatter letters or paint edible color. Every spider can bite a colored stroke. Spiders chase any letter, moving faster toward favorites. The first to reach a letter eats it and turns away.
+            Press F or use the round button at lower right, then choose Alphabet, Flat Color, Metal, Marker, Pencil, or Pixel. Drag to scatter letters or paint edible color. Every spider can bite a colored stroke. Spiders chase any letter, moving faster toward favorites. The first to reach a letter eats it and turns away.
           </dd>
           <dt>Lab &amp; tank</dt>
           <dd>
@@ -172,10 +180,11 @@
     <script src="tuning.js?v=2" defer></script>
     <script src="sprite.js?v=2" defer></script>
     <script src="marker.js?v=1" defer></script>
+    <script src="pencil.js?v=2" defer></script>
     <script src="metal.js?v=5" defer></script>
-    <script src="food.js?v=7" defer></script>
+    <script src="food.js?v=10" defer></script>
     <script src="oil.js?v=3" defer></script>
-    <script src="plate.js?v=13" defer></script>
+    <script src="plate.js?v=15" defer></script>
     <script src="tools.js?v=4" defer></script>
   </body>
 </html>

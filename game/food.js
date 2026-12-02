@@ -7,7 +7,7 @@ const foodInk = foodCanvas.getContext("2d", { willReadFrequently: true });
 const tileWidth = 24;
 const foodTiles = new Map();
 const dirtyFoodTiles = new Map();
-const foodBrush = { texture: "alphabet", width: 24, metalTint: "#ffffff", markerColor: "#a05bc1", reflectivity: 100, surfaceRise: 50, colors: ["#dc33ff", "#1745ff", "#00e5c3", "#ffe634", "#ff513b"] };
+const foodBrush = { texture: "alphabet", width: 24, pixelSize: 8, pixelColor: "#171717", pencilWidth: 3, pencilLightness: 13, metalTint: "#ffffff", markerColor: "#a05bc1", reflectivity: 100, surfaceRise: 50, colors: ["#dc33ff", "#1745ff", "#00e5c3", "#ffe634", "#ff513b"] };
 
 function markFoodTiles(left, top, right, bottom) {
   for (
@@ -106,6 +106,28 @@ function paintRibbon(stroke, x, y) {
   }
   if(!length || ax!==x || ay!==y) section(ax,ay,x,y,heading);
   if(length) stroke.heading=heading;
+}
+// Each step fills one whole grid cell. Interpolate between pointer samples
+// so a quick drag has the same connected staircase as a slow one.
+function paintPixel(stroke, x, y) {
+  const size = stroke.pixelSize;
+  const column = Math.floor(clamp(x, 0, W - 1) / size);
+  const row = Math.floor(clamp(y, 0, H - 1) / size);
+  const previous = stroke.pixelCell;
+  const startColumn = previous?.column ?? column;
+  const startRow = previous?.row ?? row;
+  const dx = column - startColumn, dy = row - startRow;
+  const steps = Math.max(Math.abs(dx), Math.abs(dy));
+  markerInk.fillStyle = stroke.pixelColor;
+  for (let i = previous ? 1 : 0; i <= steps; i++) {
+    const t = steps ? i / steps : 0;
+    const left = Math.round(startColumn + dx * t) * size;
+    const top = Math.round(startRow + dy * t) * size;
+    markerInk.fillRect(left, top, size, size);
+    markFoodTiles(left, top, left + size, top + size);
+  }
+  stroke.pixelCell = { column, row };
+  markerUsed = true;
 }
 function nearestFlatFood(x, y, maxDistance) {
   syncFoodTiles();
@@ -219,16 +241,23 @@ function setupFoodPanel(el) {
   loadColor();
   const markerColor = el.querySelector("#markerColor");
   markerColor.oninput = () => { foodBrush.markerColor = markerColor.value; };
+  const pixelColor = el.querySelector("#pixelColor");
+  pixelColor.oninput = () => { foodBrush.pixelColor = pixelColor.value; };
   const metalTint=el.querySelector("#metalTint");
   metalTint.oninput=()=>{foodBrush.metalTint=metalTint.value;};
   for (const input of el.querySelectorAll(
     "input[type=range]:not(#foodValue)",
   )) {
     input.oninput = () => {
-      input.previousElementSibling.value = input.value + (["reflectivity","surfaceRise"].includes(input.id) ? "%" : " px");
+      input.previousElementSibling.value = input.value + (["foodWidth", "pixelSize"].includes(input.id) ? " px" : "%");
+      if (input.id === "pixelSize") foodBrush.pixelSize = input.valueAsNumber;
+      if (input.id === "pencilLightness") foodBrush.pencilLightness = input.valueAsNumber;
       if(input.id==="reflectivity")foodBrush.reflectivity=input.valueAsNumber;
       if(input.id==="surfaceRise")foodBrush.surfaceRise=input.valueAsNumber;
-      if (input.id === "foodWidth") foodBrush.width = input.valueAsNumber;
+      if (input.id === "foodWidth") {
+        if (foodBrush.texture === "pencil") foodBrush.pencilWidth = input.valueAsNumber;
+        else foodBrush.width = input.valueAsNumber;
+      }
     };
   }
   for (const button of el.querySelectorAll("[data-texture]"))
@@ -236,7 +265,16 @@ function setupFoodPanel(el) {
       foodBrush.texture = button.dataset.texture;
       for (const choice of el.querySelectorAll("[data-texture]"))
         choice.setAttribute("aria-pressed", String(choice === button));
+      const pencil = foodBrush.texture === "pencil";
+      const width = el.querySelector("#foodWidth");
+      const pixel = foodBrush.texture === "pixel";
+      width.closest("label").hidden = pixel;
+      el.querySelector("#pixelFinish").hidden = !pixel;
+      width.min = pencil ? 1 : 4;
+      width.value = pencil ? foodBrush.pencilWidth : foodBrush.width;
+      width.previousElementSibling.value = width.value + " px";
       flat.hidden = foodBrush.texture === "alphabet";
+      el.querySelector("#pencilFinish").hidden = !pencil;
       el.querySelector("#markerFinish").hidden = foodBrush.texture !== "marker";
       el.querySelector("#metalFinish").hidden = foodBrush.texture !== "metal";
       el.querySelector("#blendEditor").hidden = foodBrush.texture !== "flat";
