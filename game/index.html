@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta name="theme-color" content="#919191" />
     <title>Bug Lab · The Magic Plate</title>
-    <link rel="stylesheet" href="plate.css?v=2" />
+    <link rel="stylesheet" href="plate.css?v=4" />
   </head>
   <body>
     <main id="desktop" aria-label="Digi-spider research lab">
@@ -18,6 +18,11 @@
         <div class="tool-group" id="topTools"></div>
         <div class="tool-group" id="bottomTools"></div>
       </nav>
+      <button id="oilMode" type="button" aria-label="Essential oil" title="Essential oil" aria-pressed="false"><img src="assets/oil.svg" alt=""></button>
+      <div id="oilSettings">
+        <label>Eraser size <output for="oilSize">40 px</output><input id="oilSize" type="range" min="8" max="160" value="40"></label>
+        <label>Fade time <output for="oilTime">5 s</output><input id="oilTime" type="range" min="1" max="30" value="5"></label>
+      </div>
       <button
         id="foodMode"
         type="button"
@@ -28,14 +33,29 @@
       >
         <span aria-hidden="true" class="crumb-icon"><i></i><i></i><i></i></span>
       </button>
-      <label id="foodSpacing">Letter spacing <output for="letterStep">32 px</output>
-        <input id="letterStep" type="range" min="8" max="120" value="32" aria-label="Letter spacing">
-      </label>
       <a id="tuneLink" href="?tuning" target="_blank" rel="noopener">Tuning workbench ↗</a>
       <div id="windows"></div>
       <canvas id="scene" aria-hidden="true"></canvas>
       <div id="message" role="status"></div>
     </main>
+    <template id="foodContent">
+      <div class="food-editor">
+        <div class="food-choices" role="group" aria-label="Food texture">
+          <button data-texture="alphabet" aria-pressed="true">Alphabet</button>
+          <button data-texture="flat" aria-pressed="false">Flat Color</button>
+          <button data-texture="metal" aria-pressed="false">Metal</button><button disabled title="Unavailable">Marker</button>
+        </div>
+      <label id="foodSpacing">Letter spacing <output for="letterStep">32 px</output>
+        <input id="letterStep" type="range" min="8" max="120" value="32" aria-label="Letter spacing">
+      </label>
+        <div id="flatControls" hidden>
+          <label>Brush width <output for="foodWidth">24 px</output><input type="range" id="foodWidth" min="4" max="100" value="24" aria-label="Brush width"></label>
+          <div class="color-row"><div class="food-wheel" title="Choose hue and saturation"></div>
+          <div><label>Food color <input type="color" id="foodColor" value="#0009ff"></label>
+          <label>Brightness <output for="foodValue">100%</output><input id="foodValue" type="range" min="0" max="100" value="100"></label></div></div>
+        </div>
+      </div>
+    </template>
     <template id="labContent"
       ><div class="lab-inner">
         <div class="lab-display">
@@ -119,9 +139,10 @@
           <dd>
             After 5 seconds without damage, a spider heals one stage. Previously injured spiders have a shorter pickup window.
           </dd>
+          <dt>Essential oil</dt><dd>Use the droplet button and drag to erase trails down to the original surface. Spiders avoid each fresh section until its fade time runs out, then they can draw across it again.</dd>
           <dt>Food</dt>
           <dd>
-            Press F or use the round button at lower right, then click for one letter or drag to lay a trail. Use Letter spacing to adjust the distance between letters. Spiders chase any letter, moving faster toward favorites. The first to reach a letter eats it and turns away.
+            Press F or use the round button at lower right, then choose Alphabet, Flat Color, or Metal. Drag to scatter letters or paint edible color. Every spider can bite a colored stroke. Spiders chase any letter, moving faster toward favorites. The first to reach a letter eats it and turns away.
           </dd>
           <dt>Lab &amp; tank</dt>
           <dd>
@@ -139,7 +160,10 @@
     >
     <script src="tuning.js?v=2" defer></script>
     <script src="sprite.js?v=2" defer></script>
-    <script src="plate.js?v=8" defer></script>
-    <script src="tools.js?v=2" defer></script>
+    <script src="metal.js" defer></script>
+    <script src="food.js?v=2" defer></script>
+    <script src="oil.js?v=3" defer></script>
+    <script src="plate.js?v=11" defer></script>
+    <script src="tools.js?v=4" defer></script>
   </body>
 </html>

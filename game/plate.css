@@ -480,19 +480,27 @@ html:has(body.workbench){overflow-y:auto}
 
 #desktop.carrying, #desktop.carrying * { cursor: grabbing; }
 
-#foodSpacing {
-  position: absolute;
-  z-index: 2;
-  right: calc(3% + clamp(66px, min(10.9vw, 15.4vh), 158px) + 12px);
-  bottom: 5.25%;
-  display: none;
-  width: min(190px, 48vw);
-  padding: 10px 14px;
-  background: white;
-  border: 1px solid #ccc;
-  border-radius: 10px;
-  font-size: 14px;
-}
-#foodMode[aria-pressed="true"] + #foodSpacing { display: block; }
-#foodSpacing output { float: right; color: #555; }
-#foodSpacing input { display: block; width: 100%; margin: 10px 0 4px; }
+#desktop { --mode-size:clamp(66px,min(10.9vw,15.4vh),158px); }
+#oilMode { position:absolute; z-index:2; right:calc(3% + var(--mode-size) + 10px); bottom:5.25%; width:var(--mode-size); aspect-ratio:1; display:grid; place-items:center; padding:0; border:2px solid #e5e5e5; border-radius:50%; background:rgba(255,255,255,.73); }
+#oilMode img { width:58%; height:auto; transform:translateX(-2%); }
+#oilMode[aria-pressed=true] { background:white; border-color:#777; }
+#oilSettings { right:3%; bottom:calc(5.25% + var(--mode-size) + 10px); }
+#oilSettings { position:absolute; z-index:2; background:white; border:1px solid #ccc; border-radius:10px; padding:12px 14px; width:min(210px,64vw); font-size:14px; display:none; }
+#oilMode[aria-pressed=true] + #oilSettings { display:grid; gap:12px; }
+#oilSettings output { float:right; color:#555; }
+#oilSettings input { display:block; width:100%; margin:9px 0 3px; }
+.trial #oilMode { display:none; }
+
+.window[data-name=food] { width:min(310px,94vw);min-width:0; }
+.window[data-name=food].zoomed {width:min(425px,94vw);}
+.food-editor{padding:15px;color:#454545;font-size:14px;}
+.food-choices{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:16px}
+.food-choices button{background:white;border:1px solid #ccc;border-radius:6px;padding:8px;}
+.food-choices button[aria-pressed=true]{background:#dedede;border-color:#888}
+.food-editor label{display:block}.food-editor output{float:right;color:#666;font-variant-numeric:tabular-nums}
+.food-editor input[type=range]{width:100%;display:block;margin:10px 0}
+.color-row{display:grid;grid-template-columns:110px 1fr;align-items:center;gap:18px;margin-top:14px}
+.color-row input[type=color]{width:36px;vertical-align:middle;padding:1px;border:1px solid #bbb;background:white}
+.color-row label+label{margin-top:14px}
+.food-wheel{position:relative;aspect-ratio:1;border-radius:50%;touch-action:none;cursor:crosshair;background:linear-gradient(rgb(0 0 0 / var(--shade)),rgb(0 0 0 / var(--shade))),radial-gradient(circle closest-side,white,transparent),conic-gradient(red,yellow,lime,cyan,blue,magenta,red)}
+.food-wheel::after{content:"";position:absolute;left:var(--x);top:var(--y);width:8px;height:8px;border:2px solid white;box-shadow:0 0 0 1px #333;border-radius:50%;transform:translate(-50%,-50%)}

@@ -1,6 +1,7 @@
 "use strict";
 const windowNames = {
   lab: "bug lab",
+  food: "food textures",
   tank: "bug tank",
   color: "color picker",
   help: "intern handbook",
@@ -90,16 +91,31 @@ function makeToolbar() {
       }
     }
   }
-  $("letterStep").oninput = () => {
-    $("foodSpacing").querySelector("output").value = $("letterStep").value + " px";
+  for (const [id, unit] of [["oilSize","px"], ["oilTime","s"]]) {
+    const input = $(id);
+    input.oninput = () => { input.parentElement.querySelector("output").value = input.value + " " + unit; };
+  }
+  $("oilMode").onclick = () => {
+    oilStroke = foodStroke = null;
+    if (windows.has("food")) setOpen("food",false);
+    state.foodMode = false;
+    state.oilMode = !state.oilMode;
+    $("foodMode").setAttribute("aria-pressed", false);
+    $("oilMode").setAttribute("aria-pressed", state.oilMode);
+    notify(state.oilMode ? "Essential oil · Drag to erase and repel spiders." : "Spider mode", 1500);
   };
   $("foodMode").onclick = () => {
+    oilStroke = null;
+    state.oilMode = false;
+    $("oilMode").setAttribute("aria-pressed", false);
     foodStroke = null;
     state.foodMode = !state.foodMode;
-    $("foodMode").setAttribute("aria-pressed", state.foodMode);
+    if (!windows.has("food")) createWindow("food");
+    setOpen("food",state.foodMode);
+    if(state.foodMode){windows.get("food").style.zIndex=++topWindow;fitWindow(windows.get("food"));}
     notify(
       state.foodMode
-        ? "Food mode · Click or drag to drop letters."
+        ? "Food mode · Click or drag to place food."
         : "Spider mode · Click the plate to spawn.",
       1300,
     );
@@ -111,6 +127,12 @@ function resetDraft() {
 }
 function setOpen(name, open) {
   windows.get(name).hidden = !open;
+  if(name==="food"){
+    state.foodMode=open;
+    if(!open)foodStroke=null;
+    $("foodMode").setAttribute("aria-pressed",String(open));
+    return;
+  }
   document
     .querySelector('[data-tool="' + name + '"]')
     .setAttribute("aria-pressed", String(open));
@@ -154,6 +176,7 @@ function createWindow(name) {
     color: [0.1, 0.37],
     tank: [0.36, 0.19],
     help: [0.17, 0.12],
+    food: [0.72,0.32],
   }[name];
   el.style.left = W * pos[0] + "px";
   el.style.top = H * pos[1] + "px";
@@ -181,6 +204,7 @@ function createWindow(name) {
     el.classList.toggle("zoomed");
     fitWindow(el);
   };
+  if (name === "food") setupFoodPanel(el);
   if (name === "lab") setupLab(el);
   if (name === "color") setupPicker(el);
   if (name === "tank") refreshTank();

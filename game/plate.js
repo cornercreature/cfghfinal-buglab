@@ -13,6 +13,7 @@ const state = {
   selected: null,
   hold: null,
   foodMode: false,
+  oilMode: false,
   ready: false,
 };
 const clamp = (v, min, max) => Math.max(min, Math.min(max, v)),
@@ -45,6 +46,7 @@ function resizeGame() {
   old.height = trail.height;
   old.getContext("2d").drawImage(trail, 0, 0);
   const was = DPR;
+  resizeFood(w,h);
   W = w;
   H = h;
   DPR = d;
@@ -142,8 +144,12 @@ function spawn(x, y, starter = false) {
       enlargedUntil: 0,
     },
   );
-  state.bugs.push(b);
   contain(b);
+  if (oilSegments.some(s => {
+    const p = closestPoint(b.x,b.y,s.ax,s.ay,s.x,s.y);
+    return Math.hypot(b.x-p.x,b.y-p.y) < s.r + Math.max(b.w,b.h)*b.scale/2;
+  })) return null;
+  state.bugs.push(b);
   paintTrail(b);
   return b;
 }
@@ -250,6 +256,14 @@ function paintTrail(b) {
     ink.fill();
     ink.restore();
   }
+  if (oilSegments.length) {
+    // Protect fresh oil only where this frame deposited ink.
+    const radius = Math.hypot(b.w,b.h)*Math.max(old.s,p.s)/2 + 1;
+    for (const segment of oilSegments) {
+      if (segment.left <= Math.max(old.x,p.x)+radius && segment.right >= Math.min(old.x,p.x)-radius &&
+          segment.top <= Math.max(old.y,p.y)+radius && segment.bottom >= Math.min(old.y,p.y)-radius) paintOil(segment);
+    }
+  }
   b.prev = p;
 }
 function act(b, action) {
@@ -290,8 +304,8 @@ function updateHold(time) {
     $("desktop").classList.add("carrying");
   }
   if (h.dragging) {
-    h.b.x = h.x + h.offsetX;
-    h.b.y = h.y + h.offsetY;
+    const x = h.x + h.offsetX, y = h.y + h.offsetY;
+    if (oilContact(h.b, x, y) === null) { h.b.x = x; h.b.y = y; }
   }
   while (state.hold && elapsed > h.next) {
     h.hits++;
@@ -346,6 +360,8 @@ function advance(b, dt) {
       nearest = f;
     }
   }
+  const flat = nearestFlatFood(b.x,b.y,soonest);
+  if(flat){nearest=flat;pursuitSpeed=1;}
   let goal = b.dir + Math.sin(now * 1.4 + b.phase) * 0.52;
   const wall = wallLimits(b, b.dir + Math.PI / 2, b.scale);
   const chasing = nearest && b.action !== "eat";
@@ -356,10 +372,13 @@ function advance(b, dt) {
       clamp(nearest.y, wall.top, wall.bottom) - b.y,
     );
     if (
-      reachableDistance < Math.max(12, b.w * b.scale * 0.48) &&
+      (nearest.flat ? Math.hypot(nearest.x-b.x, nearest.y-b.y) : reachableDistance) < Math.max(nearest.flat ? 1 : 12, b.w * b.scale * 0.48) &&
       b.action === "default"
     ) {
-      state.food.splice(state.food.indexOf(nearest), 1);
+      if(nearest.flat){
+        const radius=clamp(b.w*b.scale*.25,5,28);
+        flatMark(nearest.x,nearest.y,nearest.x,nearest.y,radius,null);
+      }else state.food.splice(state.food.indexOf(nearest), 1);
       let dx = 0, dy = 0;
       for (const other of state.bugs) {
         if (other === b || other.action === "dead") continue;
@@ -389,12 +408,17 @@ function advance(b, dt) {
     dt *
     b.speed *
     (chasing && b.action !== "eat" ? pursuitSpeed : 1);
-  b.x += Math.cos(b.dir) * distance;
-  b.y += Math.sin(b.dir) * distance;
+  const x = clamp(b.x + Math.cos(b.dir) * distance, wall.left, wall.right);
+  const y = clamp(b.y + Math.sin(b.dir) * distance, wall.top, wall.bottom);
+  const away = oilContact(b, x, y);
+  if (away === null) { b.x = x; b.y = y; }
+  else b.dir = away;
   contain(b);
   paintTrail(b);
 }
 function drawFood(c) {
+  if(foodTiles.size || dirtyFoodTiles.size)c.drawImage(foodCanvas,0,0);
+  if(metalUsed){flushChrome();c.drawImage(metalSurface,0,0);}
   c.fillStyle = "#0009FF";
   c.font = 'normal 21px "Times New Roman", Times, serif';
   c.textAlign = "center";
@@ -486,6 +510,14 @@ function extendFoodStroke(e) {
   const stroke = foodStroke;
   if (!stroke || stroke.id !== e.pointerId) return;
   const x = clamp(e.clientX, 0, W), y = clamp(e.clientY, 0, H);
+  if(stroke.texture==="metal"){
+    if(x!==stroke.x || y!==stroke.y)paintMetal(stroke,x,y);
+    stroke.x=x;stroke.y=y;return;
+  }
+  if(stroke.texture==="flat"){
+    if(x!==stroke.x || y!==stroke.y)flatMark(stroke.x,stroke.y,x,y,stroke.width/2,stroke.color);
+    stroke.x=x;stroke.y=y;return;
+  }
   const dx = x - stroke.x, dy = y - stroke.y;
   const length = Math.hypot(dx, dy);
   let distance = stroke.remaining;
@@ -528,10 +560,14 @@ document.addEventListener(
         deathGap: tuning.death - tuning.serious,
         next: b.scarred ? injuredCutoff() : tuning.light,
       };
+    } else if (state.oilMode) {
+      applyOil(e, true);
     } else if (state.foodMode) {
       const step = $("letterStep").valueAsNumber;
-      foodStroke = {id: e.pointerId, x: e.clientX, y: e.clientY, step, remaining: step};
-      dropLetter(e.clientX, e.clientY);
+      foodStroke = {...foodBrush,id: e.pointerId, x: e.clientX, y: e.clientY, step, remaining: step};
+      if(foodStroke.texture==="metal")paintMetal(foodStroke,e.clientX,e.clientY);
+      else if(foodStroke.texture==="flat")flatMark(e.clientX,e.clientY,e.clientX,e.clientY,foodStroke.width/2,foodStroke.color);
+      else dropLetter(e.clientX, e.clientY);
     } else spawn(e.clientX, e.clientY);
   },
   true,
@@ -544,7 +580,10 @@ function trackHold(e) {
   updateHold(performance.now());
 }
 document.addEventListener("pointermove", e => {
-  if (foodStroke) {
+  if (oilStroke) {
+    for (const sample of e.getCoalescedEvents?.() || []) applyOil(sample);
+    applyOil(e);
+  } else if (foodStroke) {
     for (const sample of e.getCoalescedEvents?.() || []) extendFoodStroke(sample);
     extendFoodStroke(e);
   } else trackHold(e);
@@ -555,6 +594,8 @@ document.addEventListener(
     if (consumedPointer === e.pointerId) {
       e.stopImmediatePropagation();
       e.preventDefault();
+      applyOil(e);
+      oilStroke = null;
       extendFoodStroke(e);
       foodStroke = null;
       trackHold(e);
@@ -575,20 +616,29 @@ document.addEventListener(
   true,
 );
 document.addEventListener("pointercancel", () => {
+  oilStroke = null;
   foodStroke = null;
   releaseHold(performance.now(), true);
   consumedPointer = null;
 });
 window.addEventListener("blur", () => {
+  oilStroke = null;
   foodStroke = null;
   releaseHold(performance.now(), true);
 });
 document.addEventListener("visibilitychange", () => {
   last = 0;
+  oilStroke = null;
   foodStroke = null;
   releaseHold(performance.now(), true);
 });
 function resetPlate() {
+  clearMetal();
+  foodInk.clearRect(0,0,W,H);foodTiles.clear();dirtyFoodTiles.clear();
+  oilSegments = [];
+  state.oilMode = false;
+  $("oilMode").setAttribute("aria-pressed","false");
+  oilStroke = null;
   foodStroke = null;
   releaseHold(performance.now(), true);
   state.bugs.length = state.food.length = 0;
@@ -633,6 +683,7 @@ function tick(ms) {
   const dt = last ? clamp((ms - last) / 1000, 0, 0.1) : 0;
   last = ms;
   now += dt;
+  if (oilSegments.length) oilSegments = oilSegments.filter(s => s.expires > performance.now());
   updateHold(ms);
   for (const b of state.bugs) advance(b, dt);
   state.bugs = state.bugs.filter(
