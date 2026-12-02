@@ -90,12 +90,16 @@ function makeToolbar() {
       }
     }
   }
+  $("letterStep").oninput = () => {
+    $("foodSpacing").querySelector("output").value = $("letterStep").value + " px";
+  };
   $("foodMode").onclick = () => {
+    foodStroke = null;
     state.foodMode = !state.foodMode;
     $("foodMode").setAttribute("aria-pressed", state.foodMode);
     notify(
       state.foodMode
-        ? "Food mode · Click to drop a letter."
+        ? "Food mode · Click or drag to drop letters."
         : "Spider mode · Click the plate to spawn.",
       1300,
     );

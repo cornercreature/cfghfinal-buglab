@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta name="theme-color" content="#919191" />
     <title>Bug Lab · The Magic Plate</title>
-    <link rel="stylesheet" href="plate.css" />
+    <link rel="stylesheet" href="plate.css?v=2" />
   </head>
   <body>
     <main id="desktop" aria-label="Digi-spider research lab">
@@ -28,6 +28,9 @@
       >
         <span aria-hidden="true" class="crumb-icon"><i></i><i></i><i></i></span>
       </button>
+      <label id="foodSpacing">Letter spacing <output for="letterStep">32 px</output>
+        <input id="letterStep" type="range" min="8" max="120" value="32" aria-label="Letter spacing">
+      </label>
       <a id="tuneLink" href="?tuning" target="_blank" rel="noopener">Tuning workbench ↗</a>
       <div id="windows"></div>
       <canvas id="scene" aria-hidden="true"></canvas>
@@ -118,8 +121,7 @@
           </dd>
           <dt>Food</dt>
           <dd>
-            Press F or use the round button at lower right, then click to scatter
-            letters. Spiders chase any letter, moving faster toward favorites. The first to reach a letter eats it and turns away.
+            Press F or use the round button at lower right, then click for one letter or drag to lay a trail. Use Letter spacing to adjust the distance between letters. Spiders chase any letter, moving faster toward favorites. The first to reach a letter eats it and turns away.
           </dd>
           <dt>Lab &amp; tank</dt>
           <dd>
@@ -137,7 +139,7 @@
     >
     <script src="tuning.js?v=2" defer></script>
     <script src="sprite.js?v=2" defer></script>
-    <script src="plate.js?v=7" defer></script>
-    <script src="tools.js" defer></script>
+    <script src="plate.js?v=8" defer></script>
+    <script src="tools.js?v=2" defer></script>
   </body>
 </html>

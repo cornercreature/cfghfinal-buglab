@@ -478,6 +478,25 @@ function hitBug(x, y) {
   return null;
 }
 let consumedPointer = null;
+let foodStroke = null;
+function dropLetter(x, y) {
+  state.food.push({x, y, letter: String.fromCharCode(65 + Math.floor(Math.random() * 26))});
+}
+function extendFoodStroke(e) {
+  const stroke = foodStroke;
+  if (!stroke || stroke.id !== e.pointerId) return;
+  const x = clamp(e.clientX, 0, W), y = clamp(e.clientY, 0, H);
+  const dx = x - stroke.x, dy = y - stroke.y;
+  const length = Math.hypot(dx, dy);
+  let distance = stroke.remaining;
+  while (distance <= length) {
+    dropLetter(stroke.x + dx * distance / length, stroke.y + dy * distance / length);
+    distance += stroke.step;
+  }
+  stroke.remaining = distance - length;
+  stroke.x = x;
+  stroke.y = y;
+}
 document.addEventListener(
   "pointerdown",
   (e) => {
@@ -510,11 +529,9 @@ document.addEventListener(
         next: b.scarred ? injuredCutoff() : tuning.light,
       };
     } else if (state.foodMode) {
-      state.food.push({
-        x: e.clientX,
-        y: e.clientY,
-        letter: String.fromCharCode(65 + Math.floor(Math.random() * 26)),
-      });
+      const step = $("letterStep").valueAsNumber;
+      foodStroke = {id: e.pointerId, x: e.clientX, y: e.clientY, step, remaining: step};
+      dropLetter(e.clientX, e.clientY);
     } else spawn(e.clientX, e.clientY);
   },
   true,
@@ -526,13 +543,20 @@ function trackHold(e) {
   h.y = e.clientY;
   updateHold(performance.now());
 }
-document.addEventListener("pointermove", trackHold, true);
+document.addEventListener("pointermove", e => {
+  if (foodStroke) {
+    for (const sample of e.getCoalescedEvents?.() || []) extendFoodStroke(sample);
+    extendFoodStroke(e);
+  } else trackHold(e);
+}, true);
 document.addEventListener(
   "pointerup",
   (e) => {
     if (consumedPointer === e.pointerId) {
       e.stopImmediatePropagation();
       e.preventDefault();
+      extendFoodStroke(e);
+      foodStroke = null;
       trackHold(e);
       releaseHold(performance.now());
     }
@@ -551,15 +575,21 @@ document.addEventListener(
   true,
 );
 document.addEventListener("pointercancel", () => {
+  foodStroke = null;
   releaseHold(performance.now(), true);
   consumedPointer = null;
 });
-window.addEventListener("blur", () => releaseHold(performance.now(), true));
+window.addEventListener("blur", () => {
+  foodStroke = null;
+  releaseHold(performance.now(), true);
+});
 document.addEventListener("visibilitychange", () => {
   last = 0;
+  foodStroke = null;
   releaseHold(performance.now(), true);
 });
 function resetPlate() {
+  foodStroke = null;
   releaseHold(performance.now(), true);
   state.bugs.length = state.food.length = 0;
   state.selected = null;

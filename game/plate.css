@@ -479,3 +479,20 @@ body.workbench{overflow:auto;background:#e9e9e7;color:#282828;height:auto;min-he
 html:has(body.workbench){overflow-y:auto}
 
 #desktop.carrying, #desktop.carrying * { cursor: grabbing; }
+
+#foodSpacing {
+  position: absolute;
+  z-index: 2;
+  right: calc(3% + clamp(66px, min(10.9vw, 15.4vh), 158px) + 12px);
+  bottom: 5.25%;
+  display: none;
+  width: min(190px, 48vw);
+  padding: 10px 14px;
+  background: white;
+  border: 1px solid #ccc;
+  border-radius: 10px;
+  font-size: 14px;
+}
+#foodMode[aria-pressed="true"] + #foodSpacing { display: block; }
+#foodSpacing output { float: right; color: #555; }
+#foodSpacing input { display: block; width: 100%; margin: 10px 0 4px; }
