@@ -63,7 +63,7 @@ function initWorkbench() {
   const main = document.createElement("main");
   main.innerHTML = `<header><a href="?">← Magic plate</a><h1>Tuning workbench</h1></header>
   <section><h2>Spawn size</h2><p>Set the smallest and largest spider as a percentage of its designed size.</p><div id="sizes"></div></section>
-  <section><h2>Press timeline</h2><p>Drag a marker to set when a held press reaches each stage. Release before Nudge to select.</p><div id="times"></div></section>
+  <section><h2>Press timeline</h2><p>Drag a marker to set when a held press reaches each stage. Release before Pickup to select. Drag between Pickup and Light damage to carry.</p><div id="times"></div></section>
   <section><h2>Preview</h2><p>Try a fresh spider with these settings. Click the test plate to spawn more.</p><button id="trialRun">Preview spider</button> <button id="restore">Restore defaults</button><span id="saved" role="status"></span><div id="trialHost"></div></section>`;
   document.body.append(main);
   function save() {
@@ -120,7 +120,7 @@ function initWorkbench() {
   rail(
     "#times",
     timingKeys,
-    ["Nudge", "Light damage", "Serious damage", "Death"],
+    ["Pickup", "Light damage", "Serious damage", "Death"],
     0.05,
     6,
     0.05,

@@ -140,8 +140,6 @@ function spawn(x, y, starter = false) {
       healAt: Infinity,
       prev: null,
       enlargedUntil: 0,
-      steerUntil: 0,
-      nudgeDir: 0,
     },
   );
   state.bugs.push(b);
@@ -208,12 +206,15 @@ const stateGrowthDuration = 0.5;
 function pose(b) {
   const clipAge = b.action === "dead" ? Math.max(0, b.age - stateGrowthDuration) : b.age;
   const p = wholePose(b, clipAge),
-    a = b.dir + Math.PI / 2,
-    offsetDir = b.action === "nudge" ? b.nudgeDir : a;
-  const x =
-    b.x + b.scale * (p.x * Math.cos(offsetDir) - p.y * Math.sin(offsetDir));
-  const y =
-    b.y + b.scale * (p.x * Math.sin(offsetDir) + p.y * Math.cos(offsetDir));
+    a = b.dir + Math.PI / 2;
+  const carried = state.hold?.dragging && state.hold.b === b;
+  let motionScale = carried ? 0 : b.scale;
+  if (b.carriedFlinch) {
+    // Use the authored damage motion, scaled to stay close to the grab point.
+    motionScale = Math.min(b.scale * 0.45, 8 / Math.max(1, Math.hypot(p.x, p.y)));
+  }
+  const x = b.x + motionScale * (p.x * Math.cos(a) - p.y * Math.sin(a));
+  const y = b.y + motionScale * (p.x * Math.sin(a) + p.y * Math.cos(a));
   const s = (b.scale * p.size) / 100 * (now < b.enlargedUntil ? 2 : 1),
     angle = a + (p.angle * Math.PI) / 180,
     wall = wallLimits(b, angle, s);
@@ -256,6 +257,8 @@ function act(b, action) {
   if (b.action !== action) {
     b.enlargedUntil = action === "default" ? 0 : now + stateGrowthDuration;
   }
+  b.carriedFlinch = (action === "soft" || action === "hard") &&
+    state.hold?.b === b && state.hold.dragging;
   b.action = action;
   b.age = 0;
   if (action === "dead") b.frozenGait = b.gait;
@@ -270,6 +273,7 @@ function injure(b) {
       state.selected = null;
       syncPicker();
     }
+    $("desktop").classList.remove("carrying");
     state.hold = null;
     notify("Spider lost.", 1400);
   }
@@ -278,6 +282,17 @@ function updateHold(time) {
   const h = state.hold;
   if (!h) return;
   const elapsed = (time - h.start) / 1000;
+  if (!h.dragging && !h.hits && elapsed * 1000 > h.selectMs && elapsed <= h.next &&
+      Math.hypot(h.x - h.startX, h.y - h.startY) >= 4) {
+    h.dragging = true;
+    h.b.prev = null;
+    act(h.b, "nudge");
+    $("desktop").classList.add("carrying");
+  }
+  if (h.dragging) {
+    h.b.x = h.x + h.offsetX;
+    h.b.y = h.y + h.offsetY;
+  }
   while (state.hold && elapsed > h.next) {
     h.hits++;
     h.from = h.next;
@@ -289,17 +304,21 @@ function releaseHold(time, cancel = false) {
   const h = state.hold;
   if (!h) return;
   if (!cancel) updateHold(time);
-  if (!cancel && !h.hits && h.b.action !== "dead") {
-    if (time - h.start <= h.selectMs) {
-      state.selected = h.b;
-      syncPicker();
-      notify("Spider selected.", 950);
-    } else {
-      h.b.nudgeDir = h.dir;
-      h.b.dir = h.dir;
-      h.b.steerUntil = now + 0.75;
-      act(h.b, "nudge");
+  if (!state.hold) return;
+  if (h.dragging) {
+    if (!h.b.carriedFlinch) {
+      const drop = pose(h.b);
+      h.b.x = drop.x;
+      h.b.y = drop.y;
     }
+    h.b.prev = null;
+    if (h.b.action === "nudge") act(h.b, "default");
+    contain(h.b);
+    $("desktop").classList.remove("carrying");
+  } else if (!cancel && !h.hits && time - h.start <= h.selectMs) {
+    state.selected = h.b;
+    syncPicker();
+    notify("Spider selected.", 950);
   }
   state.hold = null;
 }
@@ -309,6 +328,7 @@ function advance(b, dt) {
   if (b.action !== "default" && b.age >= data.holds[b.action]) {
     act(b, "default");
   }
+  if (state.hold?.dragging && state.hold.b === b) return;
   if (b.injury && now >= b.healAt && state.hold?.b !== b) {
     b.injury--;
     b.healAt = b.injury ? now + 5 : Infinity;
@@ -328,7 +348,7 @@ function advance(b, dt) {
   }
   let goal = b.dir + Math.sin(now * 1.4 + b.phase) * 0.52;
   const wall = wallLimits(b, b.dir + Math.PI / 2, b.scale);
-  const chasing = nearest && b.steerUntil <= now && b.action !== "eat";
+  const chasing = nearest && b.action !== "eat";
   if (chasing) {
     goal = Math.atan2(nearest.y - b.y, nearest.x - b.x);
     const reachableDistance = Math.hypot(
@@ -352,7 +372,6 @@ function advance(b, dt) {
     }
   }
   if (b.action === "eat") goal = b.exitHeading;
-  if (b.steerUntil > now) goal = b.nudgeDir;
   const reach = nearest ? 10 : Math.min(22, Math.min(W, H) * 0.04);
   let ax = Math.cos(goal),
     ay = Math.sin(goal);
@@ -369,8 +388,7 @@ function advance(b, dt) {
   const distance =
     dt *
     b.speed *
-    (chasing && b.action !== "eat" ? pursuitSpeed : 1) *
-    (b.steerUntil > now ? 1.6 : 1);
+    (chasing && b.action !== "eat" ? pursuitSpeed : 1);
   b.x += Math.cos(b.dir) * distance;
   b.y += Math.sin(b.dir) * distance;
   contain(b);
@@ -481,7 +499,9 @@ document.addEventListener(
         b,
         id: e.pointerId,
         start: performance.now(),
-        dir: Math.hypot(dx, dy) > 1 ? Math.atan2(dy, dx) : b.dir,
+        startX: e.clientX, startY: e.clientY,
+        x: e.clientX, y: e.clientY,
+        offsetX: dx, offsetY: dy, dragging: false,
         hits: 0,
         from: 0,
         selectMs: tuning.nudge * 1000,
@@ -499,12 +519,21 @@ document.addEventListener(
   },
   true,
 );
+function trackHold(e) {
+  const h = state.hold;
+  if (!h || e.pointerId !== h.id) return;
+  h.x = e.clientX;
+  h.y = e.clientY;
+  updateHold(performance.now());
+}
+document.addEventListener("pointermove", trackHold, true);
 document.addEventListener(
   "pointerup",
   (e) => {
     if (consumedPointer === e.pointerId) {
       e.stopImmediatePropagation();
       e.preventDefault();
+      trackHold(e);
       releaseHold(performance.now());
     }
   },
@@ -531,6 +560,7 @@ document.addEventListener("visibilitychange", () => {
   releaseHold(performance.now(), true);
 });
 function resetPlate() {
+  releaseHold(performance.now(), true);
   state.bugs.length = state.food.length = 0;
   state.selected = null;
   state.hold = null;
