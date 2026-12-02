@@ -401,7 +401,7 @@ function advance(b, dt) {
   const distance =
     dt *
     b.speed *
-    (chasing && b.action !== "eat" ? pursuitSpeed : 1);
+    (chasing && b.action !== "eat" ? pursuitSpeed : nearest ? 1 : 0.04);
   const x = clamp(b.x + Math.cos(b.dir) * distance, wall.left, wall.right);
   const y = clamp(b.y + Math.sin(b.dir) * distance, wall.top, wall.bottom);
   const away = oilContact(b, x, y);
