@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta name="theme-color" content="#919191" />
     <title>Bug Lab · The Magic Plate</title>
-    <link rel="stylesheet" href="plate.css?v=4" />
+    <link rel="stylesheet" href="plate.css?v=7" />
   </head>
   <body>
     <main id="desktop" aria-label="Digi-spider research lab">
@@ -43,16 +43,27 @@
         <div class="food-choices" role="group" aria-label="Food texture">
           <button data-texture="alphabet" aria-pressed="true">Alphabet</button>
           <button data-texture="flat" aria-pressed="false">Flat Color</button>
-          <button data-texture="metal" aria-pressed="false">Metal</button><button disabled title="Unavailable">Marker</button>
+          <button data-texture="metal" aria-pressed="false">Metal</button><button data-texture="marker" aria-pressed="false">Marker</button>
         </div>
       <label id="foodSpacing">Letter spacing <output for="letterStep">32 px</output>
         <input id="letterStep" type="range" min="8" max="120" value="32" aria-label="Letter spacing">
       </label>
         <div id="flatControls" hidden>
           <label>Brush width <output for="foodWidth">24 px</output><input type="range" id="foodWidth" min="4" max="100" value="24" aria-label="Brush width"></label>
+          <div id="markerFinish" hidden><label>Marker ink <input id="markerColor" type="color" value="#a05bc1"></label></div>
+          <div id="metalFinish" hidden>
+            <label>Metal tint <input id="metalTint" type="color" value="#ffffff"></label>
+            <label>Surface rise <output for="surfaceRise">50%</output><input id="surfaceRise" aria-label="Surface rise" type="range" min="0" max="200" value="50"></label>
+            <label>Reflectivity <output for="reflectivity">100%</output><input id="reflectivity" aria-label="Reflectivity" type="range" min="0" max="100" value="100"></label>
+          </div>
+          <div id="blendEditor">
+            <div class="blend-label">Blend colors <span>2–5</span></div>
+            <div class="blend-controls"><div class="palette-swatches" role="group" aria-label="Blend colors"></div>
+              <button id="removeStop" aria-label="Remove selected color">−</button><button id="addStop" aria-label="Add color">+</button></div>
+            <div id="blendSample" aria-hidden="true"></div>
           <div class="color-row"><div class="food-wheel" title="Choose hue and saturation"></div>
-          <div><label>Food color <input type="color" id="foodColor" value="#0009ff"></label>
-          <label>Brightness <output for="foodValue">100%</output><input id="foodValue" type="range" min="0" max="100" value="100"></label></div></div>
+          <div><label>Selected color <input type="color" id="foodColor" value="#0009ff"></label>
+          <label>Brightness <output for="foodValue">100%</output><input id="foodValue" type="range" min="0" max="100" value="100"></label></div></div></div>
         </div>
       </div>
     </template>
@@ -142,7 +153,7 @@
           <dt>Essential oil</dt><dd>Use the droplet button and drag to erase trails down to the original surface. Spiders avoid each fresh section until its fade time runs out, then they can draw across it again.</dd>
           <dt>Food</dt>
           <dd>
-            Press F or use the round button at lower right, then choose Alphabet, Flat Color, or Metal. Drag to scatter letters or paint edible color. Every spider can bite a colored stroke. Spiders chase any letter, moving faster toward favorites. The first to reach a letter eats it and turns away.
+            Press F or use the round button at lower right, then choose Alphabet, Flat Color, Metal, or Marker. Drag to scatter letters or paint edible color. Every spider can bite a colored stroke. Spiders chase any letter, moving faster toward favorites. The first to reach a letter eats it and turns away.
           </dd>
           <dt>Lab &amp; tank</dt>
           <dd>
@@ -160,10 +171,11 @@
     >
     <script src="tuning.js?v=2" defer></script>
     <script src="sprite.js?v=2" defer></script>
-    <script src="metal.js" defer></script>
-    <script src="food.js?v=2" defer></script>
+    <script src="marker.js?v=1" defer></script>
+    <script src="metal.js?v=5" defer></script>
+    <script src="food.js?v=7" defer></script>
     <script src="oil.js?v=3" defer></script>
-    <script src="plate.js?v=11" defer></script>
+    <script src="plate.js?v=13" defer></script>
     <script src="tools.js?v=4" defer></script>
   </body>
 </html>

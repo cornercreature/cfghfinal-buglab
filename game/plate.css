@@ -504,3 +504,14 @@ html:has(body.workbench){overflow-y:auto}
 .color-row label+label{margin-top:14px}
 .food-wheel{position:relative;aspect-ratio:1;border-radius:50%;touch-action:none;cursor:crosshair;background:linear-gradient(rgb(0 0 0 / var(--shade)),rgb(0 0 0 / var(--shade))),radial-gradient(circle closest-side,white,transparent),conic-gradient(red,yellow,lime,cyan,blue,magenta,red)}
 .food-wheel::after{content:"";position:absolute;left:var(--x);top:var(--y);width:8px;height:8px;border:2px solid white;box-shadow:0 0 0 1px #333;border-radius:50%;transform:translate(-50%,-50%)}
+
+.blend-label{display:flex;justify-content:space-between;margin:14px 0 8px}.blend-label span{color:#666}
+.blend-controls,.palette-swatches{display:flex;align-items:center;gap:6px}
+.palette-swatches{flex:1;flex-wrap:wrap}
+.blend-controls button{border:1px solid #bbb;border-radius:5px;background:#fff;width:27px;height:27px;padding:0}
+.food-swatch[aria-pressed=true]{outline:2px solid #444;outline-offset:1px}
+#blendSample{height:12px;border-radius:4px;margin:10px 0 0}
+
+#markerFinish, #metalFinish { margin-top:14px; }
+#metalFinish label + label { margin-top:12px; }
+#markerColor, #metalTint { vertical-align:middle; width:36px; padding:1px; border:1px solid #bbb; background:white; }

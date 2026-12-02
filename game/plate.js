@@ -419,6 +419,7 @@ function advance(b, dt) {
 function drawFood(c) {
   if(foodTiles.size || dirtyFoodTiles.size)c.drawImage(foodCanvas,0,0);
   if(metalUsed){flushChrome();c.drawImage(metalSurface,0,0);}
+  if (markerUsed) c.drawImage(markerLayer, 0, 0);
   c.fillStyle = "#0009FF";
   c.font = 'normal 21px "Times New Roman", Times, serif';
   c.textAlign = "center";
@@ -506,17 +507,20 @@ let foodStroke = null;
 function dropLetter(x, y) {
   state.food.push({x, y, letter: String.fromCharCode(65 + Math.floor(Math.random() * 26))});
 }
+function paintFoodSection(stroke, x, y) {
+  if (stroke.texture === "marker") paintMarker(stroke, x, y);
+  else if (stroke.texture === "metal") paintMetal(stroke, x, y);
+  else paintRibbon(stroke, x, y);
+}
 function extendFoodStroke(e) {
   const stroke = foodStroke;
   if (!stroke || stroke.id !== e.pointerId) return;
   const x = clamp(e.clientX, 0, W), y = clamp(e.clientY, 0, H);
-  if(stroke.texture==="metal"){
-    if(x!==stroke.x || y!==stroke.y)paintMetal(stroke,x,y);
-    stroke.x=x;stroke.y=y;return;
-  }
-  if(stroke.texture==="flat"){
-    if(x!==stroke.x || y!==stroke.y)flatMark(stroke.x,stroke.y,x,y,stroke.width/2,stroke.color);
-    stroke.x=x;stroke.y=y;return;
+  if (stroke.texture !== "alphabet") {
+    if (x !== stroke.x || y !== stroke.y) paintFoodSection(stroke, x, y);
+    stroke.x = x;
+    stroke.y = y;
+    return;
   }
   const dx = x - stroke.x, dy = y - stroke.y;
   const length = Math.hypot(dx, dy);
@@ -564,10 +568,9 @@ document.addEventListener(
       applyOil(e, true);
     } else if (state.foodMode) {
       const step = $("letterStep").valueAsNumber;
-      foodStroke = {...foodBrush,id: e.pointerId, x: e.clientX, y: e.clientY, step, remaining: step};
-      if(foodStroke.texture==="metal")paintMetal(foodStroke,e.clientX,e.clientY);
-      else if(foodStroke.texture==="flat")flatMark(e.clientX,e.clientY,e.clientX,e.clientY,foodStroke.width/2,foodStroke.color);
-      else dropLetter(e.clientX, e.clientY);
+      foodStroke = {...foodBrush, colors: foodBrush.colors.slice(), id: e.pointerId, x: e.clientX, y: e.clientY, step, remaining: step};
+      if (foodStroke.texture === "alphabet") dropLetter(e.clientX, e.clientY);
+      else paintFoodSection(foodStroke, e.clientX, e.clientY);
     } else spawn(e.clientX, e.clientY);
   },
   true,
@@ -634,6 +637,7 @@ document.addEventListener("visibilitychange", () => {
 });
 function resetPlate() {
   clearMetal();
+  clearMarker();
   foodInk.clearRect(0,0,W,H);foodTiles.clear();dirtyFoodTiles.clear();
   oilSegments = [];
   state.oilMode = false;

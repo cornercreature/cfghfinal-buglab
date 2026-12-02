@@ -7,7 +7,7 @@ const foodInk = foodCanvas.getContext("2d", { willReadFrequently: true });
 const tileWidth = 24;
 const foodTiles = new Map();
 const dirtyFoodTiles = new Map();
-const foodBrush = { texture: "alphabet", width: 24, color: "#0009ff" };
+const foodBrush = { texture: "alphabet", width: 24, metalTint: "#ffffff", markerColor: "#a05bc1", reflectivity: 100, surfaceRise: 50, colors: ["#dc33ff", "#1745ff", "#00e5c3", "#ffe634", "#ff513b"] };
 
 function markFoodTiles(left, top, right, bottom) {
   for (
@@ -28,9 +28,10 @@ function syncFoodTiles() {
   for (const [key, { x, y }] of dirtyFoodTiles) {
     const pixels = foodInk.getImageData(x, y, tileWidth, tileWidth).data;
     const metal = metalUsed ? metalInk.getImageData(x,y,tileWidth,tileWidth).data : null;
+    const marker = markerUsed ? markerInk.getImageData(x, y, tileWidth, tileWidth).data : null;
     const edible = [];
     for (let i = 0; i < pixels.length / 4; i++)
-      if (pixels[i * 4 + 3] > 0 || metal?.[i*4+3] > 0) edible.push(i);
+      if (pixels[i * 4 + 3] > 0 || metal?.[i*4+3] > 0 || marker?.[i*4+3] > 0) edible.push(i);
     if (edible.length) foodTiles.set(key, { x, y, edible });
     else foodTiles.delete(key);
   }
@@ -43,6 +44,7 @@ function resizeFood(w, h) {
   const painted = foodTiles.size || dirtyFoodTiles.size;
   if (painted) old.getContext("2d").drawImage(foodCanvas, 0, 0);
   resizeMetal(w,h);
+  resizeMarker(w,h);
   foodCanvas.width = w;
   foodCanvas.height = h;
   foodTiles.clear();
@@ -54,28 +56,56 @@ function resizeFood(w, h) {
 }
 function flatMark(ax, ay, x, y, r, color) {
   cutMetal(ax,ay,x,y,r);
+  const path = new Path2D();
+  const dot = ax === x && ay === y;
+  if (dot) path.arc(x, y, r, 0, Math.PI * 2);
+  else {
+    path.moveTo(ax, ay);
+    path.lineTo(x, y);
+  }
   foodInk.save();
   foodInk.globalCompositeOperation = color ? "source-over" : "destination-out";
-  foodInk.beginPath();
-  if (ax === x && ay === y) {
-    foodInk.fillStyle = color || "black";
-    foodInk.arc(x, y, r, 0, Math.PI * 2);
-    foodInk.fill();
-  } else {
-    foodInk.strokeStyle = color || "black";
-    foodInk.lineWidth = 2 * r;
-    foodInk.lineCap = "round";
-    foodInk.moveTo(ax, ay);
-    foodInk.lineTo(x, y);
-    foodInk.stroke();
-  }
+  foodInk.fillStyle = foodInk.strokeStyle = color || "black";
+  foodInk.lineWidth = 2 * r;
+  foodInk.lineCap = "round";
+  if (dot) foodInk.fill(path);
+  else foodInk.stroke(path);
   foodInk.restore();
+  clearMarkerPath(path, dot ? 0 : 2 * r);
   markFoodTiles(
     Math.min(x, ax) - r - 1,
     Math.min(y, ay) - r - 1,
     Math.max(x, ax) + r + 1,
     Math.max(y, ay) + r + 1,
   );
+}
+// Each short section blends from edge to edge. Turning the normal gradually
+// keeps the color bands continuous as the pointer rounds a corner.
+function paintRibbon(stroke, x, y) {
+  const dx = x - stroke.x, dy = y - stroke.y;
+  const length = Math.hypot(dx, dy), radius = stroke.width / 2;
+  const heading = length ? Math.atan2(dy, dx) : Math.PI / 2;
+  const previous = stroke.heading ?? heading;
+  const turn = Math.atan2(Math.sin(heading - previous), Math.cos(heading - previous));
+  const blendLength = Math.min(length, radius * Math.abs(turn));
+  const sections = Math.max(1, Math.ceil(Math.abs(turn) / .09));
+  function section(ax, ay, bx, by, angle) {
+    const nx = Math.sin(angle) * radius, ny = -Math.cos(angle) * radius;
+    const grad = foodInk.createLinearGradient(bx - nx, by - ny, bx + nx, by + ny);
+    stroke.colors.forEach((color,i) => grad.addColorStop(.05 + .9*i/(stroke.colors.length-1),color));
+    flatMark(ax,ay,bx,by,radius,grad);
+  }
+  let ax = stroke.x, ay = stroke.y;
+  if(length && blendLength > 0){
+    for(let i=1;i<=sections;i++){
+      const t=i/sections, f=t*blendLength/length;
+      const bx=stroke.x+dx*f, by=stroke.y+dy*f;
+      section(ax,ay,bx,by,previous+turn*t);
+      ax=bx;ay=by;
+    }
+  }
+  if(!length || ax!==x || ay!==y) section(ax,ay,x,y,heading);
+  if(length) stroke.heading=heading;
 }
 function nearestFlatFood(x, y, maxDistance) {
   syncFoodTiles();
@@ -102,9 +132,33 @@ function setupFoodPanel(el) {
     wheel = el.querySelector(".food-wheel");
   const picker = el.querySelector("#foodColor");
   const value = el.querySelector("#foodValue");
+  let selected = 0;
+  const swatches=el.querySelector(".palette-swatches");
   let hue = 238,
     saturation = 1;
-  function setWheel() {
+  function refreshPalette() {
+    swatches.replaceChildren();
+    foodBrush.colors.forEach((color,i)=>{
+      const btn=document.createElement("button");
+      btn.type="button";btn.className="food-swatch";btn.style.backgroundColor=color;
+      btn.setAttribute("aria-label","Color "+(i+1));btn.setAttribute("aria-pressed",String(i===selected));
+      btn.onclick=()=>{selected=i;loadColor();swatches.children[i].focus();};
+      swatches.append(btn);
+    });
+    el.querySelector("#blendSample").style.backgroundImage="linear-gradient(to right,"+foodBrush.colors.join(",")+")";
+    el.querySelector("#addStop").disabled=foodBrush.colors.length>=5;
+    el.querySelector("#removeStop").disabled=foodBrush.colors.length<=2;
+  }
+  el.querySelector("#removeStop").onclick=()=>{
+    if(foodBrush.colors.length<=2)return;
+    foodBrush.colors.splice(selected,1);selected=Math.min(selected,foodBrush.colors.length-1);loadColor();
+  };
+  el.querySelector("#addStop").onclick=()=>{
+    if(foodBrush.colors.length>=5)return;
+    const next=["#ffd538","#32e9bd","#ff6142","#734cff","#51bdff","#ff8adb"].find(c=>!foodBrush.colors.includes(c));
+    foodBrush.colors.splice(++selected,0,next);loadColor();
+  };
+  function setWheel(exact) {
     const v = value.valueAsNumber / 100;
     const channel = (n) => {
       const k = (n + hue / 60) % 6;
@@ -114,8 +168,9 @@ function setupFoodPanel(el) {
         .toString(16)
         .padStart(2, "0");
     };
-    foodBrush.color = "#" + [5, 3, 1].map(channel).join("");
-    picker.value = foodBrush.color;
+    foodBrush.colors[selected] = exact ?? "#" + [5, 3, 1].map(channel).join("");
+    picker.value = foodBrush.colors[selected];
+    refreshPalette();
     value.previousElementSibling.value = value.value + "%";
     wheel.style.setProperty("--shade", 1 - v);
     const rad = (hue * Math.PI) / 180;
@@ -137,9 +192,10 @@ function setupFoodPanel(el) {
   wheel.onpointermove = (e) => {
     if (wheel.hasPointerCapture(e.pointerId)) pick(e);
   };
-  value.oninput = setWheel;
-  picker.oninput = () => {
-    const [r, g, b] = picker.value
+  value.oninput = () => setWheel();
+  function loadColor() {
+    const exact = foodBrush.colors[selected];
+    const [r, g, b] = exact
       .slice(1)
       .match(/../g)
       .map((s) => parseInt(s, 16) / 255);
@@ -157,16 +213,21 @@ function setupFoodPanel(el) {
         360;
     saturation = max ? d / max : 0;
     value.value = Math.round(max * 100);
-    const exact = picker.value;
-    setWheel();
-    foodBrush.color = picker.value = exact;
-  };
-  setWheel();
+    setWheel(exact);
+  }
+  picker.oninput=()=>{foodBrush.colors[selected]=picker.value;loadColor();};
+  loadColor();
+  const markerColor = el.querySelector("#markerColor");
+  markerColor.oninput = () => { foodBrush.markerColor = markerColor.value; };
+  const metalTint=el.querySelector("#metalTint");
+  metalTint.oninput=()=>{foodBrush.metalTint=metalTint.value;};
   for (const input of el.querySelectorAll(
     "input[type=range]:not(#foodValue)",
   )) {
     input.oninput = () => {
-      input.previousElementSibling.value = input.value + " px";
+      input.previousElementSibling.value = input.value + (["reflectivity","surfaceRise"].includes(input.id) ? "%" : " px");
+      if(input.id==="reflectivity")foodBrush.reflectivity=input.valueAsNumber;
+      if(input.id==="surfaceRise")foodBrush.surfaceRise=input.valueAsNumber;
       if (input.id === "foodWidth") foodBrush.width = input.valueAsNumber;
     };
   }
@@ -176,7 +237,9 @@ function setupFoodPanel(el) {
       for (const choice of el.querySelectorAll("[data-texture]"))
         choice.setAttribute("aria-pressed", String(choice === button));
       flat.hidden = foodBrush.texture === "alphabet";
-      el.querySelector(".color-row").hidden = foodBrush.texture !== "flat";
+      el.querySelector("#markerFinish").hidden = foodBrush.texture !== "marker";
+      el.querySelector("#metalFinish").hidden = foodBrush.texture !== "metal";
+      el.querySelector("#blendEditor").hidden = foodBrush.texture !== "flat";
       el.querySelector("#foodSpacing").hidden = !flat.hidden;
       fitWindow(el);
     };

@@ -1,9 +1,11 @@
 "use strict";
 
-// The mask stores the edible chrome silhouette.
+// The mask stores material tint in RGB and edible coverage in alpha.
 // Intersecting strokes share one silhouette and therefore one reflective skin.
 const metalMask = document.createElement("canvas");
 const metalInk = metalMask.getContext("2d", { willReadFrequently: true });
+const finishMask = document.createElement("canvas");
+const finishInk = finishMask.getContext("2d", { willReadFrequently: true });
 const metalSurface = document.createElement("canvas");
 const metalDisplay = metalSurface.getContext("2d");
 const chromeReach = 50; // largest supported brush radius
@@ -26,30 +28,48 @@ function dirtyChrome(left, top, right, bottom) {
 }
 function resizeMetal(w, h) {
   const copy = document.createElement("canvas");
+  const finishCopy = document.createElement("canvas");
   if (metalUsed) {
+    finishCopy.width = finishMask.width;
+    finishCopy.height = finishMask.height;
+    finishCopy.getContext("2d").drawImage(finishMask, 0, 0);
     copy.width = metalMask.width;
     copy.height = metalMask.height;
     copy.getContext("2d").drawImage(metalMask, 0, 0);
   }
-  metalMask.width = metalSurface.width = w;
-  metalMask.height = metalSurface.height = h;
+  finishMask.width = metalMask.width = metalSurface.width = w;
+  finishMask.height = metalMask.height = metalSurface.height = h;
   chromeDirty = null;
   if (metalUsed) {
     metalInk.drawImage(copy, 0, 0);
+    finishInk.drawImage(finishCopy, 0, 0);
     dirtyChrome(0, 0, w, h);
   }
 }
 function clearMetal() {
   metalInk.clearRect(0, 0, metalMask.width, metalMask.height);
   metalDisplay.clearRect(0, 0, metalSurface.width, metalSurface.height);
+  finishInk.clearRect(0, 0, finishMask.width, finishMask.height);
   metalUsed = false;
   chromeDirty = null;
 }
-function metalStamp(x, y, r) {
-  metalInk.fillStyle = "black";
-  metalInk.beginPath();
-  metalInk.arc(x, y, r, 0, Math.PI * 2);
-  metalInk.fill();
+function metalStamp(x, y, r, coverMarker = false) {
+  const path = new Path2D();
+  path.arc(x, y, r, 0, Math.PI * 2);
+  metalInk.fill(path);
+  finishInk.fill(path);
+  if (coverMarker) clearMarkerPath(path, 0);
+}
+function metalLine(ax, ay, x, y, r, coverMarker = false) {
+  const path = new Path2D();
+  path.moveTo(ax, ay);
+  path.lineTo(x, y);
+  for (const ctx of [metalInk, finishInk]) {
+    ctx.lineWidth = 2 * r;
+    ctx.lineCap = "round";
+    ctx.stroke(path);
+  }
+  if (coverMarker) clearMarkerPath(path, 2 * r);
 }
 function paintMetal(stroke, x, y) {
   const r = stroke.width / 2,
@@ -57,15 +77,14 @@ function paintMetal(stroke, x, y) {
     dy = y - stroke.y,
     len = Math.hypot(dx, dy);
   const start = stroke.distance || 0;
-  if (!len) metalStamp(x, y, r);
+  const finish = Math.round(stroke.reflectivity * 2.55);
+  metalInk.fillStyle = metalInk.strokeStyle = stroke.metalTint;
+  // Store reflectivity in red and surface rise (0–200 percent) in green.
+  finishInk.fillStyle =
+    finishInk.strokeStyle = `rgb(${finish} ${stroke.surfaceRise} 0)`;
+  if (!len) metalStamp(x, y, r, true);
   else if (r <= 17) {
-    metalInk.strokeStyle = "black";
-    metalInk.lineWidth = r * 2;
-    metalInk.lineCap = "round";
-    metalInk.beginPath();
-    metalInk.moveTo(stroke.x, stroke.y);
-    metalInk.lineTo(x, y);
-    metalInk.stroke();
+    metalLine(stroke.x, stroke.y, x, y, r, true);
   } else {
     const count = Math.ceil(len / Math.min(3, r * 0.12));
     for (let i = 1; i <= count; i++) {
@@ -79,8 +98,11 @@ function paintMetal(stroke, x, y) {
       const open = Math.max(0, wave) * Math.min(1, (r - 17) / 12);
       const offset = r * 0.67 * open,
         rr = r - offset;
-      metalStamp(px - (dy / len) * offset, py + (dx / len) * offset, rr);
-      metalStamp(px + (dy / len) * offset, py - (dx / len) * offset, rr);
+      for (const side of offset ? [-1, 1] : [0]) {
+        const cx = px + side * (dy / len) * offset;
+        const cy = py - side * (dx / len) * offset;
+        metalStamp(cx, cy, rr, true);
+      }
     }
   }
   stroke.distance = start + len;
@@ -94,18 +116,14 @@ function paintMetal(stroke, x, y) {
 }
 function cutMetal(ax, ay, x, y, r) {
   if (!metalUsed) return;
-  metalInk.save();
-  metalInk.globalCompositeOperation = "destination-out";
-  if (ax === x && ay === y) metalStamp(x, y, r);
-  else {
-    metalInk.lineCap = "round";
-    metalInk.lineWidth = 2 * r;
-    metalInk.beginPath();
-    metalInk.moveTo(ax, ay);
-    metalInk.lineTo(x, y);
-    metalInk.stroke();
+  for (const ctx of [metalInk, finishInk]) {
+    ctx.save();
+    ctx.globalCompositeOperation = "destination-out";
   }
+  if (ax === x && ay === y) metalStamp(x, y, r);
+  else metalLine(ax, ay, x, y, r);
   metalInk.restore();
+  finishInk.restore();
   dirtyChrome(
     Math.min(ax, x) - r,
     Math.min(ay, y) - r,
@@ -219,6 +237,7 @@ function flushChrome() {
     }
   }
   studioMap ||= buildStudioMap();
+  const finishes = finishInk.getImageData(l, t, r - l, b - t).data;
   const out = metalDisplay.createImageData(r - l, b - t);
   for (let y = t; y < b; y++)
     for (let x = l; x < r; x++) {
@@ -226,17 +245,31 @@ function flushChrome() {
         k = ((y - t) * (r - l) + x - l) * 4,
         a = mask[4 * i + 3];
       if (!a) continue;
-      const sx =
-        (dist[i - 1] - dist[i + 1]) * 0.34 + (dist[i - 2] - dist[i + 2]) * 0.08;
-      const sy =
+      const rise = finishes[k + 1] / 100;
+      const sx = rise * (
+        (dist[i - 1] - dist[i + 1]) * 0.34 + (dist[i - 2] - dist[i + 2]) * 0.08
+      );
+      const sy = rise * (
         (dist[i - w] - dist[i + w]) * 0.34 +
-        (dist[i - 2 * w] - dist[i + 2 * w]) * 0.08;
+        (dist[i - 2 * w] - dist[i + 2 * w]) * 0.08
+      );
       const inv = 126 / Math.hypot(sx, sy, 1);
       const m =
         (Math.round(128 + sy * inv) * 256 + Math.round(128 + sx * inv)) * 3;
-      out.data[k] = studioMap[m];
-      out.data[k + 1] = studioMap[m + 1];
-      out.data[k + 2] = studioMap[m + 2];
+      const gloss = finishes[k] / 255;
+      const diffuse =
+        145 +
+        58 *
+          Math.max(-1, Math.min(1, ((1 - 0.42 * sx - 0.58 * sy) * inv) / 126));
+      for (let channel = 0; channel < 3; channel++) {
+        const tint = mask[4 * i + channel] / 255,
+          reflection = studioMap[m + channel];
+        // Keep a little neutral light in polished highlights, including on black metal.
+        const highlight = gloss * 0.44 * (reflection / 255) ** 4;
+        out.data[k + channel] =
+          (diffuse * (1 - gloss) + reflection * gloss) * tint +
+          reflection * highlight * (1 - tint);
+      }
       out.data[k + 3] = a;
     }
   metalDisplay.putImageData(out, l, t);
