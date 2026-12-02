@@ -141,7 +141,6 @@ function spawn(x, y, starter = false) {
       scarred: false,
       healAt: Infinity,
       prev: null,
-      enlargedUntil: 0,
     },
   );
   contain(b);
@@ -208,10 +207,8 @@ function contain(b) {
   b.x = clamp(b.x, wall.left, wall.right);
   b.y = clamp(b.y, wall.top, wall.bottom);
 }
-const stateGrowthDuration = 0.5;
 function pose(b) {
-  const clipAge = b.action === "dead" ? Math.max(0, b.age - stateGrowthDuration) : b.age;
-  const p = wholePose(b, clipAge),
+  const p = wholePose(b),
     a = b.dir + Math.PI / 2;
   const carried = state.hold?.dragging && state.hold.b === b;
   let motionScale = carried ? 0 : b.scale;
@@ -221,7 +218,7 @@ function pose(b) {
   }
   const x = b.x + motionScale * (p.x * Math.cos(a) - p.y * Math.sin(a));
   const y = b.y + motionScale * (p.x * Math.sin(a) + p.y * Math.cos(a));
-  const s = (b.scale * p.size) / 100 * (now < b.enlargedUntil ? 2 : 1),
+  const s = (b.scale * p.size) / 100,
     angle = a + (p.angle * Math.PI) / 180,
     wall = wallLimits(b, angle, s);
   return {
@@ -268,9 +265,6 @@ function paintTrail(b) {
 }
 function act(b, action) {
   if (b.action === "dead") return;
-  if (b.action !== action) {
-    b.enlargedUntil = action === "default" ? 0 : now + stateGrowthDuration;
-  }
   b.carriedFlinch = (action === "soft" || action === "hard") &&
     state.hold?.b === b && state.hold.dragging;
   b.action = action;
@@ -698,7 +692,7 @@ function tick(ms) {
   updateHold(ms);
   for (const b of state.bugs) advance(b, dt);
   state.bugs = state.bugs.filter(
-    (b) => b.action !== "dead" || b.age < stateGrowthDuration + data.holds.dead,
+    (b) => b.action !== "dead" || b.age < data.holds.dead,
   );
   drawScene(screenCtx);
   drawPreviews(dt);

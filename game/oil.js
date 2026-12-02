@@ -53,7 +53,7 @@ function paintOil({ax, ay, x, y, r}) {
 // Sample long moves too, so even a fast pointer drag cannot jump a fresh stripe.
 function oilContact(b, x, y) {
   const dx = x - b.x, dy = y - b.y;
-  const bodyRadius = Math.max(b.w, b.h) * b.scale * (now < b.enlargedUntil ? 1 : .5);
+  const bodyRadius = Math.max(b.w, b.h) * b.scale / 2;
   for (const s of oilSegments) {
     const reach = s.r + bodyRadius;
     if (Math.max(x,b.x) < Math.min(s.x,s.ax)-reach || Math.min(x,b.x) > Math.max(s.x,s.ax)+reach ||
