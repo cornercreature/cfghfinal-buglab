@@ -356,7 +356,7 @@ function advance(b, dt) {
   }
   const flat = nearestFlatFood(b.x,b.y,soonest);
   if(flat){nearest=flat;pursuitSpeed=1;}
-  let goal = b.dir + Math.sin(now * 1.4 + b.phase) * 0.52;
+  let goal = b.dir;
   const wall = wallLimits(b, b.dir + Math.PI / 2, b.scale);
   const chasing = nearest && b.action !== "eat";
   if (chasing) {
@@ -401,7 +401,7 @@ function advance(b, dt) {
   const distance =
     dt *
     b.speed *
-    (chasing && b.action !== "eat" ? pursuitSpeed : nearest ? 1 : 0.04);
+    (chasing && b.action !== "eat" ? pursuitSpeed : nearest ? 1 : 0.05);
   const x = clamp(b.x + Math.cos(b.dir) * distance, wall.left, wall.right);
   const y = clamp(b.y + Math.sin(b.dir) * distance, wall.top, wall.bottom);
   const away = oilContact(b, x, y);
