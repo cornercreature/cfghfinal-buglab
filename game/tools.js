@@ -332,10 +332,10 @@ function restoreTank() {
   } catch {}
   const previous = Array.isArray(previousDiet) && validDiet(previousDiet) ? previousDiet : [];
   let diet;
-  if (pageMode === "preview" && previous.length === 3) {
+  if (pageMode === "preview" && previous.length === 3 && previous.every(rule => Object.hasOwn(paintNames,rule))) {
     diet = previous;
   } else {
-    diet = randomDiet(3, previous);
+    diet = starterDiet(previous);
     try {
       sessionStorage.setItem("buglab-starter-diet", JSON.stringify(diet));
     } catch {}

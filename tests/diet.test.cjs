@@ -73,6 +73,8 @@ test("tank starter gets a new ranked diet on reload and keeps saved varieties", 
     assert.deepEqual(result.saved, ["Z"]);
     assert(result.valid);
     assert.equal(result.diet.length, 3);
-    assert(result.diet.every(rule => !firstDiet.includes(rule)));
+    const textures = ["flat","metal","marker","pencil","pixel"];
+    assert([...firstDiet,...result.diet].every(rule => textures.includes(rule)));
+    assert.equal(result.diet.filter(rule => firstDiet.includes(rule)).length, 1);
     assert.deepEqual(result.born, result.diet);
   }, path.resolve(__dirname, "../game")));

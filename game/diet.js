@@ -11,13 +11,23 @@ function validDiet(diet) {
   return diet === "random" || (Array.isArray(diet) && diet.length >= 1 && diet.length <= 3 &&
     diet.every(validRule) && new Set(diet).size === diet.length);
 }
-function randomDiet(length = 1+Math.floor(Math.random()*3), exclude = []) {
-  const start = Math.floor(Math.random()*25);
-  const end = start+1+Math.floor(Math.random()*(25-start));
-  const pool = [...Object.keys(paintNames), ...Object.keys(letterGroups), ...alphabet, alphabet[start]+"-"+alphabet[end]]
-    .filter(rule => !exclude.includes(rule));
+function drawRules(pool, length) {
   return Array.from({length}, () =>
     pool.splice(Math.floor(Math.random()*pool.length),1)[0]);
+}
+function starterDiet(previous) {
+  const textures = Object.keys(paintNames);
+  const fresh = textures.filter(rule => !previous.includes(rule));
+  const choices = drawRules(fresh, Math.min(3, fresh.length));
+  const returning = textures.filter(rule => previous.includes(rule));
+  choices.push(...drawRules(returning, 3-choices.length));
+  return drawRules(choices, 3);
+}
+function randomDiet() {
+  const start = Math.floor(Math.random()*25);
+  const end = start+1+Math.floor(Math.random()*(25-start));
+  const pool = [...Object.keys(paintNames), ...Object.keys(letterGroups), ...alphabet, alphabet[start]+"-"+alphabet[end]];
+  return drawRules(pool, 1+Math.floor(Math.random()*3));
 }
 function labelRule(rule) {
   return paintNames[rule] ?? ({vowels:"Vowels",consonants:"Consonants"})[rule] ?? rule.replace("-","–");
