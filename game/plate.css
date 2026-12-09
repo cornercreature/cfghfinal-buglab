@@ -519,3 +519,12 @@ input[type="range"]::-moz-range-thumb {
 #cameraTools{position:absolute;right:16px;top:16px;z-index:3;display:flex;background:white;border:1px solid #ddd;border-radius:9px;overflow:hidden}
 #cameraTools button{background:white;border:0;min-height:36px;padding:0 10px}
 #cameraTools button:hover,#cameraTools button[aria-pressed=true]{background:#e4e4e4}
+.birth-diet{margin:10px 0;border:1px solid #ddd;border-radius:6px}
+.diet-editor{padding:10px;font-size:14px}
+.diet-editor ol{padding:0;margin:0 0 8px;list-style:none}
+.diet-editor li{display:flex;align-items:center;gap:4px;padding:4px;border-bottom:1px solid #ddd;cursor:grab}
+.diet-editor li button:first-of-type{margin-left:auto}
+.diet-editor button,.diet-editor select{background:white;border:1px solid #ccc;border-radius:4px;padding:4px;margin:2px}
+.diet-editor button[aria-pressed=true]{background:#ddd}
+.tool-group{gap:clamp(2px,1vh,12px)}
+.diet-label{max-width:95%;overflow:hidden;text-overflow:ellipsis}

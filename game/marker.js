@@ -15,7 +15,7 @@ const markerGrain = new Float32Array(128 * 128);
   }
 }
 
-function createMarkerLayer(size, markFoodTiles) {
+function createMarkerLayer(size, markFoodTiles, overlayTypes) {
   const markerLayer = document.createElement("canvas");
   const markerInk = markerLayer.getContext("2d", { willReadFrequently: true });
   markerLayer.width = markerLayer.height = size;
@@ -63,6 +63,7 @@ function createMarkerLayer(size, markFoodTiles) {
           data[k + c] = (color[c] * alpha + data[k + c] * underneath) / combined;
         }
         data[k + 3] = combined * 255;
+        overlayTypes[py * size + px] = 1;
       }
     }
     markerInk.putImageData(pixels, left, top);

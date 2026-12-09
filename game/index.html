@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta name="theme-color" content="#919191" />
     <title>Bug Lab · The Magic Plate</title>
-    <link rel="stylesheet" href="plate.css?v=10" />
+    <link rel="stylesheet" href="plate.css?v=11" />
   </head>
   <body>
     <main id="desktop" aria-label="Digi-spider research lab">
@@ -126,12 +126,14 @@
             /></label>
           </div>
         </div>
+        <fieldset class="birth-diet"><legend>Diet at birth</legend><div class="diet-editor"></div></fieldset>
         <div class="lab-actions">
           <button data-cmd="clear">Clear</button
-          ><button data-cmd="add">Add to Tank</button>
+          ><button data-cmd="add">Add to Tank</button><button data-cmd="spawn">Spawn spider</button>
         </div>
       </div></template
     >
+    <template id="dietContent"><div class="target-label">selected spider’s diet</div><div class="diet-editor"></div></template>
     <template id="tankContent"
       ><div class="tank-grid"></div>
       <p class="tank-count"></p
@@ -172,12 +174,12 @@
           <dt>Essential oil</dt><dd>Use the droplet button and drag to erase trails down to the original surface. Spiders avoid each fresh section until its fade time runs out, then they can draw across it again.</dd>
           <dt>Food</dt>
           <dd>
-            Press F or use the round button at lower right, then choose Alphabet, Flat Color, Metal, Marker, Pencil, or Pixel. Drag to scatter letters or paint edible color. Every spider can bite a colored stroke. Spiders chase any letter, moving faster toward favorites. The first to reach a letter eats it and turns away.
+            Press F to scatter letters or paint food. Each spider pursues the closest food in its highest available diet rank. If nothing matches, it idles. Select a spider and open Diet to edit or reorder its choices.
           </dd>
           <dt>Lab &amp; tank</dt>
           <dd>
             Choose a body shape and its dimensions, then add the variety to your
-            tank. The lab assigns each variety a favorite letter group. With an empty tank, each spider gets a random favorite. Each spawn draws from your tank at a random size. The tank has
+            tank. Choose one to three foods in order, or select Random at birth. Spawn directly from the lab to use that design. Canvas clicks draw from your tank, or from the lab when the tank is empty. The tank has
             six reusable slots.
           </dd>
           <dt>Reset &amp; photograph</dt>
@@ -191,13 +193,14 @@
     <script src="tuning.js?v=3" defer></script>
     <script src="sprite.js?v=3" defer></script>
     <script src="world.js?v=2" defer></script>
-    <script src="marker.js?v=2" defer></script>
+    <script src="diet.js" defer></script>
+    <script src="marker.js?v=3" defer></script>
     <script src="pencil.js?v=3" defer></script>
-    <script src="metal.js?v=6" defer></script>
-    <script src="food.js?v=12" defer></script>
+    <script src="metal.js?v=7" defer></script>
+    <script src="food.js?v=13" defer></script>
     <script src="oil.js?v=5" defer></script>
-    <script src="plate.js?v=20" defer></script>
-    <script src="tools.js?v=7" defer></script>
+    <script src="plate.js?v=21" defer></script>
+    <script src="tools.js?v=8" defer></script>
   </body>
 </html>
           <dt>Navigate the canvas</dt>

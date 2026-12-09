@@ -246,5 +246,11 @@ function createMetalLayer(size, clearMarkerPath, markFoodTiles) {
       }
     metalDisplay.putImageData(out, l, t);
   }
-  return { metalInk, metalSurface, paintMetal, cutMetal, flushChrome };
+  function bite(path,x,y,r) {
+    for(const ctx of [metalInk,finishInk]) {
+      ctx.save();ctx.clip(path);ctx.clearRect(x-r-1,y-r-1,2*r+2,2*r+2);ctx.restore();
+    }
+    dirtyChrome(x-r,y-r,x+r,y+r);
+  }
+  return { metalInk, metalSurface, paintMetal, cutMetal, flushChrome, bite };
 }

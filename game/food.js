@@ -7,7 +7,10 @@ function createFoodTile(tx, ty) {
   const foodCanvas = document.createElement("canvas");
   const foodInk = foodCanvas.getContext("2d", { willReadFrequently: true });
   foodCanvas.width = foodCanvas.height = size;
-  const { markerInk, markerLayer, paintMarker, clearMarkerPath } = createMarkerLayer(size, markFoodTiles);
+  const overlayTypes = new Uint8Array(size*size);
+  const overlayNames = [null,"marker","pencil","pixel"];
+  const { markerInk, markerLayer, paintMarker, clearMarkerPath } = createMarkerLayer(size, markFoodTiles, overlayTypes);
+  let pencilScratch;
   let metal;
   const tileWidth = 24;
   const foodTiles = new Map();
@@ -34,10 +37,14 @@ function createFoodTile(tx, ty) {
       const pixels = foodInk.getImageData(x, y, tileWidth, tileWidth).data;
       const metalPixels = metal ? metal.metalInk.getImageData(x,y,tileWidth,tileWidth).data : null;
       const marker = markerInk.getImageData(x, y, tileWidth, tileWidth).data;
-      const edible = [];
-      for (let i = 0; i < pixels.length / 4; i++)
-        if (pixels[i * 4 + 3] > 0 || metalPixels?.[i*4+3] > 0 || marker?.[i*4+3] > 0) edible.push(i);
-      if (edible.length) foodTiles.set(key, { x, y, edible });
+      const edible = {};
+      for (let i = 0; i < pixels.length / 4; i++) {
+        const alpha=i*4+3;
+        const overlay=overlayTypes[(y+Math.floor(i/tileWidth))*size+x+i%tileWidth];
+        const type=marker[alpha] && overlayNames[overlay] || (metalPixels?.[alpha] ? "metal" : pixels[alpha] ? "flat" : null);
+        if(type) (edible[type] ??= []).push(i);
+      }
+      if (Object.keys(edible).length) foodTiles.set(key, { x, y, edible });
       else foodTiles.delete(key);
     }
     dirtyFoodTiles.clear();
@@ -112,11 +119,15 @@ function createFoodTile(tx, ty) {
       const left = Math.round(startColumn + dx * t) * size - ox;
       const top = Math.round(startRow + dy * t) * size - oy;
       markerInk.fillRect(left, top, size, size);
+      for(let py=Math.max(0,top);py<Math.min(markerLayer.height,top+size);py++) {
+        const lo=Math.max(0,left), hi=Math.min(markerLayer.width,left+size);
+        if(hi>lo) overlayTypes.fill(3,py*markerLayer.width+lo,py*markerLayer.width+hi);
+      }
       markFoodTiles(left, top, left + size, top + size);
     }
     stroke.pixelCell = { column, row };
   }
-  function nearestFlatFood(x, y, maxDistance) {
+  function nearestFlatFood(x, y, maxDistance,type) {
     syncFoodTiles();
     let best = maxDistance * maxDistance,
       target = null;
@@ -124,14 +135,14 @@ function createFoodTile(tx, ty) {
       const dx = x - clamp(x, tile.x, tile.x + tileWidth),
         dy = y - clamp(y, tile.y, tile.y + tileWidth);
       if (dx * dx + dy * dy >= best) continue;
-      for (const i of tile.edible) {
+      for (const i of tile.edible[type] ?? []) {
         const px = tile.x + (i % tileWidth) + 0.5,
           py = tile.y + Math.floor(i / tileWidth) + 0.5;
         if (px < pad || py < pad || px >= size-pad || py >= size-pad) continue;
         const d = (px - x) ** 2 + (py - y) ** 2;
         if (d < best) {
           best = d;
-          target = { x: px, y: py, flat: true };
+          target = { x: px, y: py, flat: true, type };
         }
       }
     }
@@ -148,13 +159,45 @@ function createFoodTile(tx, ty) {
         metal.paintMetal(local,x,y);
       } else if (local.texture === "marker") paintMarker(local,x,y);
       else if (local.texture === "pixel") paintPixel(local,x,y);
-      else if (local.texture === "pencil") paintPencil(local,x,y,markerInk,markFoodTiles);
+      else if (local.texture === "pencil") {
+        // Isolate this deposit so transparent grain leaves the previous pixel's food type intact.
+        if (!pencilScratch) {
+          const canvas=document.createElement("canvas"); canvas.width=canvas.height=size;
+          pencilScratch=canvas.getContext("2d",{willReadFrequently:true});
+        }
+        paintPencil(local,x,y,pencilScratch,(l,t,r,b)=>{
+          l=Math.max(0,Math.floor(l));t=Math.max(0,Math.floor(t));
+          r=Math.min(size,Math.ceil(r));b=Math.min(size,Math.ceil(b));
+          if(l>=r || t>=b) return;
+          const w=r-l,h=b-t, pixels=pencilScratch.getImageData(l,t,w,h).data;
+          for(let i=0;i<w*h;i++) if(pixels[i*4+3]) overlayTypes[(t+Math.floor(i/w))*size+l+i%w]=2;
+          markerInk.drawImage(pencilScratch.canvas,l,t,w,h,l,t,w,h);
+          pencilScratch.clearRect(l,t,w,h);markFoodTiles(l,t,r,b);
+        });
+      }
       else paintRibbon(local,x,y);
       return local;
     },
     erase(ax,ay,x,y,r) { flatMark(ax-ox,ay-oy,x-ox,y-oy,r,null); },
-    nearest(x,y,limit) {
-      const p = nearestFlatFood(x-ox,y-oy,limit);
+    bite(x,y,r,type) {
+      syncFoodTiles(); x-=ox; y-=oy;
+      const path=new Path2D();
+      for(const tile of foodTiles.values()) {
+        if(tile.x>x+r || tile.x+tileWidth<x-r || tile.y>y+r || tile.y+tileWidth<y-r) continue;
+        for(const i of tile.edible[type] ?? []) {
+          const px=tile.x+i%tileWidth,py=tile.y+Math.floor(i/tileWidth);
+          if ((px+.5-x)**2+(py+.5-y)**2<=r*r) path.rect(px,py,1,1);
+        }
+      }
+      if(type==="metal") metal?.bite(path,x,y,r);
+      else {
+        const ink=type==="flat"?foodInk:markerInk;
+        ink.save();ink.clip(path);ink.clearRect(x-r-1,y-r-1,2*r+2,2*r+2);ink.restore();
+      }
+      markFoodTiles(x-r-1,y-r-1,x+r+1,y+r+1);
+    },
+    nearest(x,y,limit,type) {
+      const p = nearestFlatFood(x-ox,y-oy,limit,type);
       return p && {...p, x:p.x+ox, y:p.y+oy};
     },
     draw(c) {
@@ -167,17 +210,21 @@ function createFoodTile(tx, ty) {
 }
 
 const foodPages = new Map();
-function nearestFlatFood(x,y,limit) {
+function nearestFlatFood(x,y,limit,type) {
   let best = null;
   for (const tile of foodPages.values()) {
     if (Math.hypot(x-clamp(x,tile.x,tile.x+worldTileSize), y-clamp(y,tile.y,tile.y+worldTileSize)) >= limit) continue;
-    const p = tile.nearest(x,y,limit);
+    const p = tile.nearest(x,y,limit,type);
     if (p) {best=p; limit=Math.hypot(p.x-x,p.y-y);}
   }
   return best;
 }
 function eraseFood(ax,ay,x,y,r) {
   visitTiles(foodPages,ax,ay,x,y,r+96,null,tile=>tile.erase(ax,ay,x,y,r));
+}
+function biteFood(target,r) {
+  const {x,y,type}=target;
+  visitTiles(foodPages,x,y,x,y,r+96,null,tile=>tile.bite(x,y,r,type));
 }
 function paintFoodSection(stroke,x,y) {
   const pad = Math.max(stroke.width,stroke.pencilWidth,stroke.pixelSize)+96;

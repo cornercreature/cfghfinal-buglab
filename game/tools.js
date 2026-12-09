@@ -3,6 +3,7 @@ const windowNames = {
   lab: "bug lab",
   food: "food textures",
   tuning: "tuning workbench",
+  diet: "spider diet",
   tank: "bug tank",
   color: "color picker",
   help: "intern handbook",
@@ -16,6 +17,7 @@ const icons = {
 };
 const toolNames = {
   tuning: "Tuning workbench",
+  diet: "Spider diet",
   lab: "Spider lab",
   tank: "Bug tank",
   color: "Color picker",
@@ -61,7 +63,7 @@ function labIcon() {
 }
 function makeToolbar() {
   for (const [group, ids] of [
-    ["topTools", ["lab", "tank", "color", "tuning"]],
+    ["topTools", ["lab", "tank", "color", "diet", "tuning"]],
     ["bottomTools", ["reset", "photo", "help"]],
   ]) {
     for (const id of ids) {
@@ -70,6 +72,7 @@ function makeToolbar() {
       button.dataset.tip = toolNames[id];
       button.setAttribute("aria-label", toolNames[id]);
       if (id === "lab") button.append(labIcon());
+      else if (id === "diet") button.textContent = "Diet";
       else if (id === "tuning") {
         const icon = document.createElement("span");
         icon.className = "tuning-icon";
@@ -163,6 +166,7 @@ function toggleWindow(name) {
     win.style.zIndex = ++topWindow;
     fitWindow(win);
     if (name === "color") syncPicker();
+    if (name === "diet") syncDiet();
     if (name === "tank") refreshTank();
   }
 }
@@ -185,6 +189,7 @@ function createWindow(name) {
     lab: [0.58, 0.025],
     tuning: [0.12, 0.04],
     color: [0.1, 0.37],
+    diet: [0.12, 0.28],
     tank: [0.36, 0.19],
     help: [0.17, 0.12],
     food: [0.72,0.32],
@@ -234,16 +239,19 @@ function setupLab(el) {
       draft.shape = b.dataset.shape;
       refreshDraft(el);
     };
-  for (const range of el.querySelectorAll("input")) range.oninput = apply;
+  for (const range of el.querySelectorAll("input[type=range]")) range.oninput = apply;
+  el.querySelector("[data-cmd=spawn]").onclick = () => {
+    if(spawn(camera.x+W/(2*camera.zoom),camera.y+H/(2*camera.zoom),draft)) setOpen("lab",false);
+  };
   el.querySelector("[data-cmd=clear]").onclick = () => {
     draft = null;
     refreshDraft(el);
   };
   el.querySelector("[data-cmd=add]").onclick = () => {
-    if (!draft) return;
+    if (!validDiet(draft?.diet)) return;
     if (
       state.tank.some(
-        (v) => v.shape === draft.shape && v.w === draft.w && v.h === draft.h,
+        (v) => v.shape === draft.shape && v.w === draft.w && v.h === draft.h && JSON.stringify(v.diet)===JSON.stringify(draft.diet),
       )
     ) {
       notify("That variety is already in the tank.");
@@ -258,7 +266,7 @@ function setupLab(el) {
       w: draft.w,
       h: draft.h,
       color: draft.color,
-      preference: assignPreference(state.tank),
+      diet: structuredClone(draft.diet),
     });
     saveTank();
     refreshTank();
@@ -267,7 +275,12 @@ function setupLab(el) {
   refreshDraft(el);
 }
 function refreshDraft(el) {
-  el.querySelector("[data-cmd=add]").disabled = !draft;
+  el.querySelector("[data-cmd=add]").disabled = !validDiet(draft?.diet);
+  el.querySelector("[data-cmd=spawn]").disabled = !validDiet(draft?.diet);
+  showDietEditor(el.querySelector(".diet-editor"),draft?.diet,value=>{
+    draft ??= specimen("ellipse",130,210,"#65ff93");
+    draft.diet=value;refreshDraft(el);
+  },true);
   for (const b of el.querySelectorAll("[data-shape]"))
     b.setAttribute("aria-pressed", String(b.dataset.shape === draft?.shape));
   if (draft) {
@@ -296,7 +309,10 @@ function restoreTank() {
         )
         .slice(0, 6);
     for (const variety of state.tank) {
-      if (!Object.hasOwn(diets, variety.preference)) variety.preference = assignPreference(state.tank);
+      if (!validDiet(variety.diet)) {
+        const legacy = variety.preference === "A–J" ? "A-J" : variety.preference;
+        variety.diet = validRule(legacy) ? [legacy] : null;
+      }
     }
     saveTank();
   } catch {}
@@ -344,7 +360,8 @@ function refreshTank() {
       slot.append(cv);
       const label = document.createElement("span");
       label.className = "diet-label";
-      label.textContent = "Likes " + v.preference;
+      label.textContent = v.diet==="random" ? "Random at birth" : v.diet?.map(labelRule).join(" › ") || "Choose diet in lab";
+      label.title = label.textContent;
       slot.append(label);
       const rem = document.createElement("button");
       rem.className = "remove";
@@ -390,6 +407,7 @@ function setupPicker(el) {
   syncPicker();
 }
 function syncPicker() {
+  syncDiet();
   const el = windows.get("color");
   if (!el) return;
   const b = state.selected;
@@ -403,6 +421,12 @@ function syncPicker() {
         )
       : 0;
   }
+}
+function syncDiet() {
+  const host=windows.get("diet")?.querySelector(".diet-editor");
+  if(!host) return;
+  const b=state.selected;
+  showDietEditor(host,b?.diet,b && (value=>{ b.diet=value; syncDiet(); }),false);
 }
 function drawPreviews(dt) {
   const lab = windows.get("lab");
@@ -440,10 +464,9 @@ async function init() {
     resetDraft();
     state.ready = true;
     if (pageMode === "tuning") toggleWindow("tuning");
-    const first = spawn(W * 0.27, H * 0.68, true);
-    // Let the first live specimen walk onto the sheet, leaving its first mark.
-    if (first) for (let i = 0; i < 90; i++) advance(first, 1 / 60);
-    notify("Click the canvas to spawn a spider.", 3400);
+    if (pageMode === "preview" && validDiet(state.tank[0]?.diet)) spawn(W/2,H/2);
+    else if(pageMode !== "tuning") toggleWindow("lab");
+    notify("Choose a diet in the Spider Lab to spawn a spider.", 3400);
     requestAnimationFrame(tick);
   } catch (error) {
     notify(

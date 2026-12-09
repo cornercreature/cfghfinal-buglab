@@ -2,15 +2,16 @@ const { chromium } = require("playwright");
 const http = require("node:http");
 const fs = require("node:fs");
 const path = require("node:path");
-const root = path.resolve(__dirname, "../dist");
 const types = {
   ".js": "application/javascript",
   ".html": "text/html",
   ".svg": "image/svg+xml",
   ".png": "image/png",
   ".css": "text/css",
+  ".ttf": "font/ttf",
+  ".spider": "application/json",
 };
-async function runCheck(check) {
+async function runCheck(check, root = path.resolve(__dirname, "../dist")) {
   const server = http.createServer((req, res) => {
     const filename = path.join(
       root,

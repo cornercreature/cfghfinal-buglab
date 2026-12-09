@@ -85,24 +85,21 @@ function specimen(shape = "ellipse", w = 160, h = 160, color = "#080808") {
     frozenGait: 0,
   };
 }
-const diets = { vowels: "AEIOU", consonants: "BCDFGHJKLMNPQRSTVWXYZ", "A–J": "ABCDEFGHIJ" };
-function assignPreference(varieties = []) {
-  const counts = Object.keys(diets).map(group => [group, varieties.filter(v => v.preference === group).length]);
-  const fewest = Math.min(...counts.map(([, count]) => count));
-  const choices = counts.filter(([, count]) => count === fewest);
-  return choices[Math.floor(Math.random() * choices.length)][0];
-}
-function spawn(x, y, starter = false) {
-  const v = state.tank[Math.floor(Math.random() * state.tank.length)];
+function spawn(x, y, v = state.tank[Math.floor(Math.random() * state.tank.length)] ?? draft) {
+  if (!validDiet(v?.diet)) {
+    if (!windows.has("lab") || windows.get("lab").hidden) toggleWindow("lab");
+    notify("Choose a diet or Random in the Spider Lab first.");
+    return null;
+  }
   const b = Object.assign(
     specimen(v?.shape, v?.w, v?.h, randomColor()),
     {
       id: nextId++,
-      preference: v?.preference ?? assignPreference(),
+      diet: v.diet === "random" ? randomDiet() : v.diet.slice(),
       exitHeading: 0,
       x,
       y,
-      dir: starter ? -0.97 : random(-Math.PI, Math.PI),
+      dir: random(-Math.PI, Math.PI),
       scale:
         random(tuning.minSize / 100, tuning.maxSize / 100) *
         clamp(Math.min(W / 1080, H / 735), 0.55, 1.24),
@@ -115,7 +112,7 @@ function spawn(x, y, starter = false) {
       prev: null,
     },
   );
-  if (!state.food.length && !nearestFlatFood(x, y, Infinity)) updateIdle(b, true, 0);
+  if (!dietTarget(b)) updateIdle(b, true, 0);
   if (oilSegments.some(s => {
     const p = closestPoint(b.x,b.y,s.ax,s.ay,s.x,s.y);
     return Math.hypot(b.x-p.x,b.y-p.y) < s.r + Math.max(b.w,b.h)*b.scale/2;
@@ -279,20 +276,7 @@ function advance(b, dt) {
     b.healAt = b.injury ? now + 5 : Infinity;
   }
   b.gait += dt;
-  let nearest = null,
-    soonest = Infinity, pursuitSpeed = 1;
-  for (const f of state.food) {
-    const d = Math.hypot(f.x - b.x, f.y - b.y);
-    const speed = diets[b.preference].includes(f.letter) ? 1.35 : 0.75;
-    const travel = d / speed;
-    if (travel < soonest) {
-      soonest = travel;
-      pursuitSpeed = speed;
-      nearest = f;
-    }
-  }
-  const flat = nearestFlatFood(b.x,b.y,soonest);
-  if(flat){nearest=flat;pursuitSpeed=1;}
+  const nearest = b.action === "eat" ? null : dietTarget(b);
   updateIdle(b, !nearest && b.action === "default", dt);
   if (b.idleTime !== null) return;
   let goal = b.dir;
@@ -300,7 +284,7 @@ function advance(b, dt) {
     b.y < camera.y || b.y > camera.y+H/camera.zoom;
   if (offscreen && !nearest) return;
   const chasing = nearest && b.action !== "eat";
-  if (chasing && !offscreen) {
+  if (chasing) {
     goal = Math.atan2(nearest.y - b.y, nearest.x - b.x);
     if (
       Math.hypot(nearest.x-b.x, nearest.y-b.y) < Math.max(nearest.flat ? 1 : 12, b.w * b.scale * 0.48) &&
@@ -308,7 +292,7 @@ function advance(b, dt) {
     ) {
       if(nearest.flat){
         const radius=clamp(b.w*b.scale*.25,5,28);
-        eraseFood(nearest.x,nearest.y,nearest.x,nearest.y,radius);
+        biteFood(nearest,radius);
       }else state.food.splice(state.food.indexOf(nearest), 1);
       let dx = 0, dy = 0;
       for (const other of state.bugs) {
@@ -322,14 +306,11 @@ function advance(b, dt) {
     }
   }
   if (b.action === "eat") goal = b.exitHeading;
-  if (offscreen && nearest) {
-    goal = Math.atan2(camera.y+H/(2*camera.zoom)-b.y,camera.x+W/(2*camera.zoom)-b.x);
-  }
   b.dir += clamp(angleDiff(goal, b.dir), -dt * 2.75, dt * 2.75);
   const distance =
     dt *
     b.speed *
-    (chasing && b.action !== "eat" ? pursuitSpeed : nearest ? 1 : 0.05);
+    (nearest ? 1 : 0.05);
   const x = b.x + Math.cos(b.dir) * distance;
   const y = b.y + Math.sin(b.dir) * distance;
   const away = oilContact(b, x, y);
