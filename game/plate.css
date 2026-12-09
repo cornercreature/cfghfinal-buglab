@@ -374,6 +374,8 @@ input[type="range"]::-moz-range-thumb {
   position: absolute;
   inset: 0;
 }
+.edit-variety-color { position: absolute; top: 4px; left: 4px; border-radius: 5px; }
+.window[data-name="tank"] .variety-color { margin-inline: 4%; }
 .remove {
   position: absolute;
   right: 4px;

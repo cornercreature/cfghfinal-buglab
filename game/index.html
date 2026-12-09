@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta name="theme-color" content="#919191" />
     <title>Bug Lab · The Magic Plate</title>
-    <link rel="stylesheet" href="plate.css?v=12" />
+    <link rel="stylesheet" href="plate.css?v=13" />
   </head>
   <body>
     <main id="desktop" aria-label="Digi-spider research lab">
@@ -131,6 +131,7 @@
             /></label>
           </div>
         </div>
+        <div class="variety-color"></div>
         <fieldset class="birth-diet"><legend>Diet at birth</legend><div class="diet-editor"></div></fieldset>
         <div class="lab-actions">
           <button data-cmd="clear">Clear</button
@@ -141,8 +142,16 @@
     <template id="dietContent"><div class="target-label">selected spider’s diet</div><div class="diet-editor"></div></template>
     <template id="tankContent"
       ><div class="tank-grid"></div>
+      <div class="variety-color"></div>
       <p class="tank-count"></p
     ></template>
+    <template id="varietyColorControls">
+      <fieldset class="birth-diet"><legend>Color at birth</legend>
+        <input type="color" aria-label="Default color">
+        <input type="text" aria-label="Hex color" maxlength="7" size="7" spellcheck="false">
+        <label><input type="checkbox"> Random at birth</label>
+      </fieldset>
+    </template>
     <template id="colorContent"
       ><div class="color-inner">
         <div class="target-label">selected target</div>
@@ -185,7 +194,7 @@
           <dd>
             Choose a body shape and its dimensions, then add the variety to your
             tank. Choose one to three foods in order, or select Random at birth. Spawn directly from the lab to use that design. Canvas clicks draw from your tank, or from the lab when the tank is empty. The tank has
-            six reusable slots. On each refresh, a starter spider appears in the tank with a new ranked diet.
+            six reusable slots. On each refresh, the starter spider gets three new ranked food preferences.
           </dd>
           <dt>Reset &amp; photograph</dt>
           <dd>
@@ -199,14 +208,15 @@
     <script src="assets/game-sprites.js" defer></script>
     <script src="sprite.js?v=4" defer></script>
     <script src="world.js?v=4" defer></script>
-    <script src="diet.js" defer></script>
+    <script src="diet.js?v=2" defer></script>
     <script src="marker.js?v=3" defer></script>
     <script src="pencil.js?v=3" defer></script>
-    <script src="metal.js?v=7" defer></script>
+    <script src="metal.js?v=8" defer></script>
     <script src="food.js?v=15" defer></script>
-    <script src="oil.js?v=6" defer></script>
-    <script src="plate.js?v=23" defer></script>
-    <script src="tools.js?v=10" defer></script>
+    <script src="smudge.js" defer></script>
+    <script src="oil.js?v=7" defer></script>
+    <script src="plate.js?v=25" defer></script>
+    <script src="tools.js?v=12" defer></script>
   </body>
 </html>
           <dt>Navigate the canvas</dt>

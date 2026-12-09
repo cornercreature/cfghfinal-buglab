@@ -52,6 +52,7 @@ test("tank starter gets a new ranked diet on reload and keeps saved varieties", 
     const starter = page.getByLabel("Starter spider");
     await starter.waitFor();
     const firstDiet = await page.evaluate(() => state.tank[0].diet);
+    assert.equal(firstDiet.length, 3);
     assert(await page.evaluate(() => validDiet(state.tank[0].diet)));
     await page.evaluate(() => {
       state.tank.push({shape:"rectangle", w:90, h:150, color:"#112233", diet:["Z"]});
@@ -71,6 +72,7 @@ test("tank starter gets a new ranked diet on reload and keeps saved varieties", 
     assert.equal(result.varieties, 2);
     assert.deepEqual(result.saved, ["Z"]);
     assert(result.valid);
-    assert.notDeepEqual(result.diet, firstDiet);
+    assert.equal(result.diet.length, 3);
+    assert(result.diet.every(rule => !firstDiet.includes(rule)));
     assert.deepEqual(result.born, result.diet);
   }, path.resolve(__dirname, "../game")));

@@ -92,7 +92,7 @@ function spawn(x, y, v = state.tank[Math.floor(Math.random() * state.tank.length
     return null;
   }
   const b = Object.assign(
-    specimen(v?.shape, v?.w, v?.h, randomColor()),
+    specimen(v.shape, v.w, v.h, v.randomColor ? randomColor() : v.color),
     {
       id: nextId++,
       diet: v.diet === "random" ? randomDiet() : v.diet.slice(),
@@ -161,20 +161,12 @@ function paintTrail(b) {
     ),
   );
   const radius = Math.hypot(b.w,b.h)*Math.max(old.s,p.s)/2 + 1;
-  visitTiles(trailPages,old.x,old.y,p.x,p.y,radius,createTrailTile,({ink})=>{
-    ink.fillStyle = b.color;
-    for (let i = 1; i <= count; i++) {
-      const f = i / count;
-      ink.save();
-      ink.translate(old.x + (p.x - old.x) * f, old.y + (p.y - old.y) * f);
-      ink.rotate(old.a + da * f);
-      const s = old.s + (p.s - old.s) * f;
-      ink.scale(s, s);
-      bodyPath(ink, b.shape, b.w, b.h);
-      ink.fill();
-      ink.restore();
-    }
-  });
+  const distance = Math.hypot(p.x-old.x,p.y-old.y)/count;
+  for (let i=1; i<=count; i++) {
+    const f=i/count;
+    stampTrail(b, old.x+(p.x-old.x)*f, old.y+(p.y-old.y)*f,
+      old.a+da*f, old.s+(p.s-old.s)*f, distance);
+  }
   if (oilSegments.length) {
     // Protect fresh oil only where this frame deposited ink.
     for (const segment of oilSegments) {

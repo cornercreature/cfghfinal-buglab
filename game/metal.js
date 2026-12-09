@@ -82,40 +82,14 @@ function createMetalLayer(size, clearMarkerPath, markFoodTiles) {
     if (coverMarker) clearMarkerPath(path, 2 * r);
   }
   function paintMetal(stroke, x, y) {
-    const r = stroke.width / 2,
-      dx = x - stroke.x,
-      dy = y - stroke.y,
-      len = Math.hypot(dx, dy);
-    const start = stroke.distance || 0;
+    const r = stroke.width / 2;
     const finish = Math.round(stroke.reflectivity * 2.55);
     metalInk.fillStyle = metalInk.strokeStyle = stroke.metalTint;
     // Store reflectivity in red and surface rise (0–200 percent) in green.
     finishInk.fillStyle =
       finishInk.strokeStyle = `rgb(${finish} ${stroke.surfaceRise} 0)`;
-    if (!len) metalStamp(x, y, r, true);
-    else if (r <= 17) {
-      metalLine(stroke.x, stroke.y, x, y, r, true);
-    } else {
-      const count = Math.ceil(len / Math.min(3, r * 0.12));
-      for (let i = 1; i <= count; i++) {
-        const f = i / count,
-          d = start + len * f,
-          px = stroke.x + dx * f,
-          py = stroke.y + dy * f;
-        const wave = Math.sin(
-          d / (1.05 * r) + 0.55 * Math.sin(d / (2.9 * r)) - 0.9,
-        );
-        const open = Math.max(0, wave) * Math.min(1, (r - 17) / 12);
-        const offset = r * 0.67 * open,
-          rr = r - offset;
-        for (const side of offset ? [-1, 1] : [0]) {
-          const cx = px + side * (dy / len) * offset;
-          const cy = py - side * (dx / len) * offset;
-          metalStamp(cx, cy, rr, true);
-        }
-      }
-    }
-    stroke.distance = start + len;
+    if (stroke.x === x && stroke.y === y) metalStamp(x, y, r, true);
+    else metalLine(stroke.x, stroke.y, x, y, r, true);
     metalUsed = true;
     const l = Math.min(x, stroke.x) - r - 1,
       t = Math.min(y, stroke.y) - r - 1;

@@ -11,11 +11,12 @@ function validDiet(diet) {
   return diet === "random" || (Array.isArray(diet) && diet.length >= 1 && diet.length <= 3 &&
     diet.every(validRule) && new Set(diet).size === diet.length);
 }
-function randomDiet() {
+function randomDiet(length = 1+Math.floor(Math.random()*3), exclude = []) {
   const start = Math.floor(Math.random()*25);
   const end = start+1+Math.floor(Math.random()*(25-start));
-  const pool = [...Object.keys(paintNames), ...Object.keys(letterGroups), ...alphabet, alphabet[start]+"-"+alphabet[end]];
-  return Array.from({length:1+Math.floor(Math.random()*3)}, () =>
+  const pool = [...Object.keys(paintNames), ...Object.keys(letterGroups), ...alphabet, alphabet[start]+"-"+alphabet[end]]
+    .filter(rule => !exclude.includes(rule));
+  return Array.from({length}, () =>
     pool.splice(Math.floor(Math.random()*pool.length),1)[0]);
 }
 function labelRule(rule) {

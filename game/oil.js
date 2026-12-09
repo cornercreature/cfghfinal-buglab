@@ -33,7 +33,16 @@ function applyOil(e, first = false) {
   });
 }
 function paintOil({ax, ay, x, y, r}) {
-  visitTiles(trailPages, ax,ay,x,y,r+1,null,({ink})=>{
+  visitTiles(trailPages, ax,ay,x,y,r+1,null,tile=>{
+    const {ink}=tile;
+    if (tile.owners) {
+      const cx=(ax+x)/2, cy=(ay+y)/2;
+      visitPigmentCells(tile,cx,cy,Math.abs(x-ax)/2+r,Math.abs(y-ay)/2+r,(index,dx,dy)=>{
+        const px=cx+dx, py=cy+dy;
+        const p=closestPoint(px,py,ax,ay,x,y);
+        if ((px-p.x)**2+(py-p.y)**2 <= r*r) tile.owners[index]=0;
+      });
+    }
     ink.save();
     ink.globalCompositeOperation = "destination-out";
     ink.beginPath();

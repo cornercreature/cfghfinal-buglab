@@ -259,7 +259,9 @@ function setupLab(el) {
     if (!validDiet(draft?.diet)) return;
     if (
       state.tank.some(
-        (v) => v.shape === draft.shape && v.w === draft.w && v.h === draft.h && JSON.stringify(v.diet)===JSON.stringify(draft.diet),
+        (v) => !v.starter && v.shape === draft.shape && v.w === draft.w && v.h === draft.h &&
+          Boolean(v.randomColor) === Boolean(draft.randomColor) && (v.randomColor || v.color === draft.color) &&
+          JSON.stringify(v.diet)===JSON.stringify(draft.diet),
       )
     ) {
       notify("That variety is already in the tank.");
@@ -274,6 +276,7 @@ function setupLab(el) {
       w: draft.w,
       h: draft.h,
       color: draft.color,
+      randomColor: Boolean(draft.randomColor),
       diet: structuredClone(draft.diet),
     });
     saveTank();
@@ -283,6 +286,7 @@ function setupLab(el) {
   refreshDraft(el);
 }
 function refreshDraft(el) {
+  showVarietyColor(el, draft);
   el.querySelector("[data-cmd=add]").disabled = !validDiet(draft?.diet);
   el.querySelector("[data-cmd=spawn]").disabled = !validDiet(draft?.diet);
   showDietEditor(el.querySelector(".diet-editor"),draft?.diet,value=>{
@@ -319,24 +323,61 @@ function restoreTank() {
         )
         .slice(0, 6);
     for (const variety of state.tank) {
+      variety.randomColor ??= true; // Older tank entries randomized every birth.
       if (!validDiet(variety.diet)) {
         const legacy = variety.preference === "A–J" ? "A-J" : variety.preference;
         variety.diet = validRule(legacy) ? [legacy] : null;
       }
     }
   } catch {}
-  let diet = randomDiet();
-  if (pageMode === "preview" && Array.isArray(previousDiet) && validDiet(previousDiet)) {
-    diet = previousDiet;
+  const previous = Array.isArray(previousDiet) && validDiet(previousDiet) ? previousDiet : [];
+  let diet;
+  if (pageMode === "preview" && previous.length === 3) {
+    diet = previous;
   } else {
-    if (JSON.stringify(diet) === JSON.stringify(previousDiet)) {
-      diet[0] = Object.keys(paintNames).find(rule => !diet.includes(rule));
-    }
+    diet = randomDiet(3, previous);
     try {
       sessionStorage.setItem("buglab-starter-diet", JSON.stringify(diet));
     } catch {}
   }
-  state.tank.unshift({starter: true, shape: "ellipse", w: 130, h: 210, color: "#65ff93", diet});
+  let color = randomColor();
+  try {
+    const saved = sessionStorage.getItem("buglab-starter-color");
+    if (pageMode === "preview" && /^#[0-9a-f]{6}$/i.test(saved)) color = saved;
+    else sessionStorage.setItem("buglab-starter-color", color);
+  } catch {}
+  state.tank.unshift({starter: true, shape: "ellipse", w: 130, h: 210, color, diet});
+}
+function showVarietyColor(el, variety, changed = () => {}) {
+  const host = el.querySelector(".variety-color");
+  host.replaceChildren();
+  if (!variety) return;
+  host.append($("varietyColorControls").content.cloneNode(true));
+  const [picker, hex, random] = host.querySelectorAll("input");
+  function sync() {
+    picker.value = variety.color;
+    hex.value = variety.color.toUpperCase();
+    random.checked = Boolean(variety.randomColor);
+    picker.disabled = hex.disabled = random.checked;
+  }
+  picker.oninput = () => {
+    variety.color = picker.value;
+    sync();
+    changed();
+  };
+  hex.oninput = () => {
+    const match = /^#?([0-9a-f]{6})$/i.exec(hex.value);
+    if (!match) return;
+    variety.color = picker.value = "#" + match[1].toLowerCase();
+    changed();
+  };
+  hex.onblur = sync;
+  random.onchange = () => {
+    variety.randomColor = random.checked;
+    sync();
+    changed();
+  };
+  sync();
 }
 function preview(cv, b, angle = 0.3) {
   const w = cv.clientWidth,
@@ -368,6 +409,7 @@ function refreshTank() {
   if (!el) return;
   const grid = el.querySelector(".tank-grid");
   grid.replaceChildren();
+  showVarietyColor(el, null);
   // Keep all saved varieties accessible when a full tank gains its starter.
   const slots = Math.max(6, state.tank.length);
   for (let i = 0; i < slots; i++) {
@@ -398,6 +440,22 @@ function refreshTank() {
       };
       slot.append(rem);
       const b = specimen(v.shape, v.w, v.h, v.color);
+      if (!v.starter) {
+        const edit = document.createElement("button");
+        edit.className = "edit-variety-color";
+        edit.textContent = "Color";
+        edit.setAttribute("aria-label", "Edit color of variety " + (i+1));
+        edit.onclick = () => {
+          showVarietyColor(el, v, () => {
+            saveTank();
+            b.color = v.color;
+            preview(cv, b);
+          });
+          el.querySelector(".variety-color legend").textContent = "Variety " + (i+1) + " color at birth";
+          el.querySelector(".variety-color").scrollIntoView({block:"nearest"});
+        };
+        slot.append(edit);
+      }
       requestAnimationFrame(() => preview(cv, b));
     }
     grid.append(slot);
