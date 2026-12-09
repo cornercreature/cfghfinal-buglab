@@ -162,6 +162,7 @@ function closeAllTools() {
   for (const name of windows.keys()) setOpen(name, false);
 }
 function fitWindow(win) {
+  if (win.parentElement.classList.contains("editor-dock")) return;
   const r = win.getBoundingClientRect();
   win.style.left = clamp(r.left, 0, Math.max(0, W - r.width)) + "px";
   win.style.top = clamp(r.top, 0, Math.max(0, H - r.height)) + "px";
@@ -179,6 +180,7 @@ function toggleWindow(name) {
   }
 }
 function createWindow(name) {
+  if (windows.has(name)) return;
   const el = document.createElement("section");
   el.className = "window";
   el.dataset.name = name;
@@ -216,6 +218,10 @@ function createWindow(name) {
   };
   bar.onpointermove = (e) => {
     if (!offset) return;
+    if (el.parentElement.classList.contains("editor-dock")) {
+      $("windows").append(el);
+      bar.setPointerCapture(e.pointerId);
+    }
     el.style.left =
       clamp(e.clientX - offset[0], 0, Math.max(0, W - el.offsetWidth)) + "px";
     el.style.top =
@@ -225,6 +231,12 @@ function createWindow(name) {
   const [red, yellow, green] = bar.querySelectorAll("button");
   red.onclick = yellow.onclick = () => setOpen(name, false);
   green.onclick = () => {
+    if (el.parentElement.classList.contains("editor-dock")) {
+      const rect = el.getBoundingClientRect();
+      $("windows").append(el);
+      el.style.left = rect.left + "px";
+      el.style.top = rect.top + "px";
+    }
     el.classList.toggle("zoomed");
     fitWindow(el);
   };
@@ -233,6 +245,25 @@ function createWindow(name) {
   if (name === "lab") setupLab(el);
   if (name === "color") setupPicker(el);
   if (name === "tank") refreshTank();
+}
+function openEditingWindows() {
+  for (const [side, names] of [
+    ["left", ["lab", "tank", "tuning"]],
+    ["right", ["food", "diet", "color"]],
+  ]) {
+    const dock = document.createElement("div");
+    dock.className = "editor-dock " + side;
+    $("windows").append(dock);
+    for (const name of names) {
+      createWindow(name);
+      const win = windows.get(name);
+      dock.append(win);
+      if (name === "food") win.hidden = false;
+      else setOpen(name, true);
+    }
+  }
+  syncPicker();
+  refreshTank();
 }
 function setupLab(el) {
   const apply = () => {
@@ -547,7 +578,7 @@ async function init() {
     state.ready = true;
     if (pageMode === "tuning") toggleWindow("tuning");
     if (pageMode === "preview" && validDiet(state.tank[0]?.diet)) spawn(W/2,H/2);
-    else if(pageMode !== "tuning") toggleWindow("lab");
+    else if(pageMode !== "tuning" && pageMode !== "preview") openEditingWindows();
     notify("Choose a diet in the Spider Lab to spawn a spider.", 3400);
     requestAnimationFrame(tick);
   } catch (error) {

@@ -20,7 +20,6 @@ test("ranked birth diet, independent reordering and edible targets", () =>
     await lab.locator('[data-cmd="spawn"]').click();
     const {x,y} = await page.evaluate(() => ({x:state.bugs[0].x,y:state.bugs[0].y}));
     await page.mouse.click(x,y);
-    await page.click('[data-tool="diet"]');
     const priority = () => page.evaluate(() => {
       const target = dietTarget(state.selected);
       return target?.letter ?? target?.type ?? null;
@@ -48,7 +47,6 @@ test("tank starter gets a new ranked diet on reload and keeps saved varieties", 
     // Exercise the case where the random draw repeats on refresh.
     await page.addInitScript(() => { Math.random = () => 0.4; });
     await page.goto(url);
-    await page.click('[data-tool="tank"]');
     const starter = page.getByLabel("Starter spider");
     await starter.waitFor();
     const firstDiet = await page.evaluate(() => state.tank[0].diet);
@@ -59,7 +57,6 @@ test("tank starter gets a new ranked diet on reload and keeps saved varieties", 
       saveTank();
     });
     await page.reload();
-    await page.click('[data-tool="tank"]');
     await starter.waitFor();
     const result = await page.evaluate(() => {
       const [starter, saved] = state.tank;

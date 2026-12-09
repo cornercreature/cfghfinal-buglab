@@ -352,6 +352,7 @@ function setupFoodPanel(el) {
   }
   for (const button of el.querySelectorAll("[data-texture]"))
     button.onclick = () => {
+      if (!state.foodMode) $("foodMode").click();
       foodBrush.texture = button.dataset.texture;
       $("sequenceForm").hidden = !state.foodMode || foodBrush.texture !== "alphabet";
       for (const choice of el.querySelectorAll("[data-texture]"))
