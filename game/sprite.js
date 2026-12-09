@@ -1,25 +1,32 @@
 "use strict";
 // The saved workbench sprite supplies the artwork, assembly, clip timing and action tracks.
-let data, clips;
-const imgs = {};
-async function loadSprite() {
-  const response = await fetch("assets/spidersprite.spider");
+let data, walkingSprite, idleSprite;
+async function readSpriteAsset(url, legsOnly = false) {
+  const response = await fetch(url);
   if (!response.ok) throw new Error("Sprite could not load.");
   const sprite = await response.json();
-  data = sprite.settings;
-  clips = sprite.clips;
+  const images = {};
+  const names = legsOnly ? ["left", "right"] : Object.keys(sprite.artwork);
   await Promise.all(
-    Object.entries(sprite.artwork).map(async ([name, src]) => {
+    names.map(async name => {
       const img = new Image();
-      img.src = src;
+      img.src = sprite.artwork[name];
       await img.decode();
-      imgs[name] = img;
+      images[name] = img;
     }),
   );
+  return { settings: sprite.settings, clips: sprite.clips, images };
 }
-function frameAt(name, seconds) {
-  const c = clips[name],
-    settings = data.timers[name],
+async function loadSprite() {
+  [walkingSprite, idleSprite] = await Promise.all([
+    readSpriteAsset("assets/spidersprite.spider"),
+    readSpriteAsset("assets/spider-idle-final.spider", true),
+  ]);
+  data = walkingSprite.settings;
+}
+function frameAt(name, seconds, sprite = walkingSprite) {
+  const c = sprite.clips[name],
+    settings = sprite.settings.timers[name],
     length = c.durations.reduce((a, b) => a + b, 0);
   let elapsed =
     (Math.max(0, seconds) * 1000 * settings.speed +
@@ -31,11 +38,11 @@ function frameAt(name, seconds) {
   }
   return 0;
 }
-function clip(c, name, w, h, seconds) {
-  const s = clips[name],
-    f = frameAt(name, seconds);
+function clip(c, name, w, h, seconds, sprite = walkingSprite) {
+  const s = sprite.clips[name],
+    f = frameAt(name, seconds, sprite);
   c.drawImage(
-    imgs[name],
+    sprite.images[name],
     (f % s.cols) * s.width,
     Math.floor(f / s.cols) * s.height,
     s.width,
@@ -47,9 +54,10 @@ function clip(c, name, w, h, seconds) {
   );
 }
 function centered(c, key, x, y, w, h) {
-  c.drawImage(imgs[key], x - w / 2, y - h / 2, w, h);
+  c.drawImage(walkingSprite.images[key], x - w / 2, y - h / 2, w, h);
 }
 function eyes(c, e, seconds) {
+  const { clips, images: imgs } = walkingSprite;
   const w = 99;
   if (e === "default") {
     c.save();
@@ -90,9 +98,11 @@ function eyes(c, e, seconds) {
 }
 const neutral = { x: 0, y: 0, angle: 0, size: 100, opacity: 100 };
 function wholePose(b, clipAge = b.age) {
-  const keys = data.actions[b.action]?.whole;
-  if (!keys?.length) return neutral;
   const at = Math.min(1000, (1000 * clipAge) / data.holds[b.action]);
+  return sampleTrack(data.actions[b.action]?.whole, at);
+}
+function sampleTrack(keys, at) {
+  if (!keys?.length) return neutral;
   let prev = { at: 0, ...neutral },
     next = { at: 1000, ...neutral };
   for (const k of keys) {
@@ -119,15 +129,19 @@ function bodyPath(c, shape, w, h) {
 const tileSize = 560,
   center = tileSize / 2;
 function spriteTile(b) {
-  const legTime = b.action === "dead" ? b.frozenGait : b.gait;
+  const idle = b.idleTime != null;
+  const sprite = idle ? idleSprite : walkingSprite;
+  const { settings, clips } = sprite;
+  const legTime = b.idleTime ?? (b.action === "dead" ? b.frozenGait : b.gait);
   const k = [
     b.shape,
     b.w,
     b.h,
     b.color,
     b.action,
-    frameAt("left", legTime),
-    frameAt("right", legTime),
+    idle, b.bodyOffsetY,
+    frameAt("left", legTime, sprite),
+    frameAt("right", legTime, sprite),
     b.action === "nudge" ? frameAt("nudge", b.age) : 0,
   ].join("|");
   if (b.tileKey === k) return b.tile;
@@ -140,22 +154,25 @@ function spriteTile(b) {
   c.resetTransform();
   c.clearRect(0, 0, tileSize, tileSize);
   c.translate(center, center);
-  const body = data.points.body;
+  const body = settings.points.body;
   for (const id of ["left", "right", "body", "head", "eyes"]) {
     c.save();
     const leg = id === "left" || id === "right";
-    let x = data.points[id][0] - body[0],
-      y = data.points[id][1] - body[1];
-    if (leg) x += (b.w - data.w) * 0.43 * (id === "left" ? -1 : 1);
-    if (id === "head" || id === "eyes") y -= (b.h - data.h) / 2;
+    let x = settings.points[id][0] - body[0],
+      y = settings.points[id][1] - body[1];
+    if (leg) x += (b.w - settings.w) * 0.43 * (id === "left" ? -1 : 1);
+    if (id === "head" || id === "eyes") y -= (b.h - settings.h) / 2;
+    if (id === "body") y += b.bodyOffsetY || 0;
     c.translate(x, y);
     if (leg) {
       const w = (280.2 * clips[id].width) / clips[id].height;
       const pivot = w * (id === "left" ? 0.26 : -0.26);
       c.translate(pivot, 0);
-      c.rotate((data.angles[id] * Math.PI) / 180);
+      c.rotate((settings.angles[id] * Math.PI) / 180);
+      const scale = (settings.scales?.[id] ?? 100) / 100;
+      c.scale(scale, scale);
       c.translate(-pivot, 0);
-      clip(c, id, w, 280.2, legTime);
+      clip(c, id, w, 280.2, legTime, sprite);
     } else if (id === "body") {
       bodyPath(c, b.shape, b.w, b.h);
       c.fillStyle = b.color;

@@ -43,7 +43,7 @@ function injuredCutoff() {
 window.addEventListener("storage", (e) => {
   if (e.key === tuningKey || e.key === null) {
     tuning = readTuning();
-    if (pageMode === "tuning") refreshControls();
+    refreshControls();
   }
 });
 const controls = [];
@@ -56,16 +56,7 @@ function refreshControls() {
     input.setAttribute("aria-valuetext", output.textContent);
   }
 }
-function initWorkbench() {
-  document.title = "Tuning workbench · Bug Lab";
-  document.body.className = "workbench";
-  document.getElementById("desktop").hidden = true;
-  const main = document.createElement("main");
-  main.innerHTML = `<header><a href="?">← Magic plate</a><h1>Tuning workbench</h1></header>
-  <section><h2>Spawn size</h2><p>Set the smallest and largest spider as a percentage of its designed size.</p><div id="sizes"></div></section>
-  <section><h2>Press timeline</h2><p>Drag a marker to set when a held press reaches each stage. Release before Pickup to select. Drag between Pickup and Light damage to carry.</p><div id="times"></div></section>
-  <section><h2>Preview</h2><p>Try a fresh spider with these settings. Click the test plate to spawn more.</p><button id="trialRun">Preview spider</button> <button id="restore">Restore defaults</button><span id="saved" role="status"></span><div id="trialHost"></div></section>`;
-  document.body.append(main);
+function setupWorkbench(main) {
   function save() {
     try {
       localStorage.setItem(tuningKey, JSON.stringify(tuning));
@@ -135,6 +126,7 @@ function initWorkbench() {
     frame.title = "Interactive spider test plate";
     frame.src = "?preview";
     main.querySelector("#trialHost").replaceChildren(frame);
+    fitWindow(main);
   };
   refreshControls();
 }

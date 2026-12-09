@@ -18,8 +18,7 @@ function readActions(value) {
   assertSprite(value && typeof value === "object" && !Array.isArray(value));
   for (const [action, tracks] of Object.entries(value)) {
     assertSprite(
-      Object.hasOwn(eyeNames, action) &&
-        action !== "default" &&
+      Object.hasOwn(actionNames, action) &&
         tracks &&
         typeof tracks === "object" &&
         !Array.isArray(tracks),
@@ -131,13 +130,12 @@ function actionPanel() {
           "</option>",
       )
       .join("");
-  const { default: unused, ...events } = eyeNames;
   return (
     '<div class="block"><h2>Action animation</h2><label>Trigger<select id="actionId">' +
-    options(events, editor.action) +
+    options(actionNames, editor.action) +
     "</select></label>" +
     '<div class="row"><label for="actionDuration">Duration (s)</label>' +
-    num("actionDuration", data.holds[editor.action], 0.1, 10, 0.1) +
+    num("actionDuration", data.holds[editor.action], 0.1, 10, editor.action === "idle" ? 0.05 : 0.1) +
     "</div>" +
     '<div class="row"><button id="actionPlay"></button><output id="actionClock"></output></div>' +
     '<input class="action-scrub" id="actionTime" type="range" min="0" max="1000" step="1" aria-label="Action playhead">' +

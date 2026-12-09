@@ -33,7 +33,7 @@ test("actions", () =>
     };
     await page.click("#lock");
     await page.click("[data-tab=actions]");
-    for (const [i, id] of ["nudge", "soft", "hard", "dead", "eat"].entries()) {
+    for (const [i, id] of ["nudge", "soft", "hard", "dead", "eat", "idle"].entries()) {
       await page.selectOption("#actionId", id);
       await page.selectOption("#actionPart", "whole");
       await seek(500);
@@ -51,6 +51,9 @@ test("actions", () =>
       await page.locator('[data-at="500"]').click();
       assert.equal(await page.locator("#poseAngle").inputValue(), "10");
     }
+    await seek(999);
+    await page.click("#actionPlay");
+    await page.waitForFunction(() => editor.playing && editor.at < 500);
     await page.selectOption("#actionId", "nudge");
     await seek(500);
     await page.selectOption("#actionPart", "body");
@@ -73,7 +76,7 @@ test("actions", () =>
     assert.deepEqual(await page.evaluate(() => data.points), base);
     const bytes = await download(page, "Action study"),
       out = JSON.parse(bytes);
-    assert.equal(Object.keys(out.settings.actions).length, 5);
+    assert.equal(Object.keys(out.settings.actions).length, 6);
     await page.click("[data-tab=eyes]");
     for (const id of ["nudge", "soft", "hard", "dead", "eat"]) {
       await page.click("[data-eye=" + id + "]");
@@ -111,11 +114,13 @@ test("actions", () =>
     );
     const legacy = structuredClone(out);
     delete legacy.settings.actions;
+    delete legacy.settings.holds.idle;
     legacy.name = "Old study";
     await open(legacy);
     assert.deepEqual(await other.evaluate(() => data.actions), {});
+    assert.equal(await other.evaluate(() => data.holds.idle), 0.75);
     assert.deepEqual(errors, []);
     console.log(
-      "Verified five action triggers, interpolation, edit/delete, locked canvas drag, walk preview, unchanged assembly, download/open/reload, and legacy sprites.",
+      "Verified six action triggers, idle looping, interpolation, edit/delete, locked canvas drag, walk preview, download/open/reload, and legacy sprites.",
     );
   }));

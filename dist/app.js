@@ -39,7 +39,10 @@ const eyeNames = {
   eat: "Eating",
 };
 const parts = ["body", "eyes", "head", "left", "right"];
+const { default: defaultEyeName, ...expressionActions } = eyeNames;
+const actionNames = { idle: "Idle", ...expressionActions };
 const drawOrder = ["left", "right", "body", "head", "eyes"];
+const minPartScale = 10, maxPartScale = 300;
 const timers = Object.fromEntries(
   Object.keys(clips).map((k) => [k, { speed: 1, first: 0 }]),
 );
@@ -50,6 +53,7 @@ const defaults = {
   color: "#080808",
   locked: false,
   angles: { left: 0, right: 0 },
+  scales: Object.fromEntries(parts.map(id => [id, 100])),
   actions: {},
   points: {
     body: [0, 10],
@@ -60,7 +64,7 @@ const defaults = {
   },
   timers,
   link: true,
-  holds: Object.fromEntries(Object.keys(eyeNames).map((k) => [k, 1])),
+  holds: { ...Object.fromEntries(Object.keys(eyeNames).map((k) => [k, 1])), idle: 0.75 },
 };
 let data = structuredClone(defaults);
 try {
@@ -68,6 +72,11 @@ try {
   if (saved?.points?.right && saved?.holds?.dead && saved?.timers?.left)
     data = saved;
 } catch {}
+data.holds.idle ??= defaults.holds.idle;
+data.scales = Object.fromEntries(parts.map(id => {
+  const value = data.scales?.[id];
+  return [id, Number.isFinite(value) && value >= minPartScale && value <= maxPartScale ? value : 100];
+}));
 data.angles = Object.fromEntries(
   ["left", "right"].map((side) => {
     const angle = data.angles?.[side];
@@ -158,7 +167,7 @@ function centered(c, key, x, y, w, h) {
 }
 function eyes(c, e, seconds) {
   const w = 99;
-  if (e === "default") {
+  if (e === "default" || e === "idle") {
     c.save();
     c.scale(w / 388, w / 388);
     c.translate(-193, -39);
@@ -239,7 +248,11 @@ function partTransform(id, sample = liveAction()) {
   const pivot = isLeg(id) ? legPivot(id) : 0;
   poseAround(
     matrix,
-    { ...pose, angle: pose.angle + (isLeg(id) ? data.angles[id] : 0) },
+    {
+      ...pose,
+      angle: pose.angle + (isLeg(id) ? data.angles[id] : 0),
+      size: pose.size * data.scales[id] / 100,
+    },
     pivot,
     0,
   );
@@ -351,12 +364,12 @@ function walkScale(g) {
 }
 function placeBrush(sample) {
   ctx.translate(...data.points.body);
+  let scale = data.scales.body / 100;
   if (
     sample &&
     (data.actions?.[sample.action]?.body?.length ||
       data.actions?.[sample.action]?.whole?.length)
   ) {
-    let scale = 1;
     for (const target of ["whole", "body"]) {
       const pose = poseAt(sample.action, target, sample.at);
       ctx.translate(pose.x, pose.y);
@@ -364,9 +377,9 @@ function placeBrush(sample) {
       ctx.scale(pose.size / 100, pose.size / 100);
       scale *= pose.size / 100;
     }
-    return scale;
   }
-  return 1;
+  ctx.scale(data.scales.body / 100, data.scales.body / 100);
+  return scale;
 }
 // The brush is a transformed copy of the body at successive sub-pixel intervals.
 function walkFrame(g) {
@@ -527,6 +540,9 @@ function partPanel() {
         "</label><label>Y position" +
         num("posY", Math.round(data.points[sel][1]), -200, 200) +
         "</label></div>") +
+    '<div class="row"><label for="partScale">Scale (%)</label>' +
+    num("partScale", data.scales[sel], minPartScale, maxPartScale) +
+    "</div>" +
     (isLeg(sel)
       ? '<div class="row"><label for="angle">Rotation (°)</label>' +
         num("angle", data.angles[sel], -180, 180) +
@@ -675,6 +691,10 @@ function render() {
     });
   numberField("width", (v) => resize("w", v));
   numberField("height", (v) => resize("h", v));
+  if ($("partScale")) {
+    $("partScale").disabled = data.locked;
+    numberField("partScale", value => { data.scales[sel] = value; });
+  }
   on("color", "input", (e) => {
     data.color = e.target.value;
     $("hex").textContent = data.color.toUpperCase();
@@ -788,7 +808,7 @@ function syncControls() {
         : "Drag the parts into position, then confirm your spider to preview it.";
   $("state").textContent =
     tab === "actions"
-      ? eyeNames[editor.action]
+      ? actionNames[editor.action]
       : mode === "walk"
         ? "Test walk"
         : mode === "animate"
@@ -1037,10 +1057,8 @@ function tick(now) {
   last = now;
   let changed = false;
   if (tab === "actions" && editor.playing) {
-    editor.at = Math.min(
-      1000,
-      editor.at + (dt * 1000) / data.holds[editor.action],
-    );
+    const next = editor.at + (dt * 1000) / data.holds[editor.action];
+    editor.at = editor.action === "idle" ? next % 1000 : Math.min(1000, next);
     if (editor.at >= 1000) editor.playing = false;
     updateActionFields();
     changed = true;

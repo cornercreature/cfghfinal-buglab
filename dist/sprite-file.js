@@ -49,6 +49,10 @@ function readSettings(raw, metadata) {
         point.every(Number.isFinite),
     );
     result.points[key] = [...point];
+    if (raw.scales !== undefined) {
+      assertSprite(n(raw.scales?.[key], minPartScale, maxPartScale));
+      result.scales[key] = raw.scales[key];
+    }
   }
   for (const side of ["left", "right"]) {
     assertSprite(n(raw.angles?.[side], -180, 180));
@@ -57,6 +61,10 @@ function readSettings(raw, metadata) {
   for (const key of Object.keys(eyeNames)) {
     assertSprite(n(raw.holds?.[key], 0.1, 10));
     result.holds[key] = raw.holds[key];
+  }
+  if (raw.holds.idle !== undefined) {
+    assertSprite(n(raw.holds.idle, 0.1, 10));
+    result.holds.idle = raw.holds.idle;
   }
   for (const key of Object.keys(clips)) {
     const timer = raw.timers?.[key];

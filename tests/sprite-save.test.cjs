@@ -24,8 +24,20 @@ test("sprite-save", () =>
     }
     const plain = JSON.parse(await download(page, "Original"));
     assert.equal(Object.keys(plain.artwork).length, 13);
+    assert(Object.values(plain.settings.scales).every(value => value === 100));
     await page.click("#rectangle");
     await page.click("[data-part=right]");
+    const pivot = () => page.evaluate(() => {
+      const point = partTransform("right").transformPoint({ x: legPivot("right"), y: 0 });
+      return [point.x, point.y];
+    });
+    const attachment = await pivot();
+    await page.fill("#partScale", "150");
+    await page.press("#partScale", "Tab");
+    const scaledAttachment = await pivot();
+    assert(Math.hypot(scaledAttachment[0] - attachment[0], scaledAttachment[1] - attachment[1]) < 0.001);
+    assert.equal(await page.evaluate(() => partTransform("right").a), 1.5);
+    assert.equal(await page.evaluate(() => partTransform("left").a), 1);
     await page.fill("#angle", "41");
     await page.press("#angle", "Tab");
     await page.click("[data-tab=timing]");
@@ -42,6 +54,7 @@ test("sprite-save", () =>
     await page.click("#lock");
     const bytes = await download(page, "Bend study");
     const expected = JSON.parse(bytes);
+    assert.equal(expected.settings.scales.right, 150);
     assert.equal(expected.settings.angles.right, 41);
     assert.equal(expected.settings.timers.right.speed, 1.4);
     assert.equal(expected.settings.locked, true);

@@ -143,6 +143,7 @@ function spawn(x, y, starter = false) {
       prev: null,
     },
   );
+  if (!state.food.length && !nearestFlatFood(x, y, Infinity)) updateIdle(b, true, 0);
   contain(b);
   if (oilSegments.some(s => {
     const p = closestPoint(b.x,b.y,s.ax,s.ay,s.x,s.y);
@@ -229,8 +230,15 @@ function pose(b) {
     alpha: p.opacity / 100,
   };
 }
+function brushPose(b) {
+  const p = pose(b);
+  const offset = (b.bodyOffsetY || 0) * p.s;
+  p.x -= Math.sin(p.a) * offset;
+  p.y += Math.cos(p.a) * offset;
+  return p;
+}
 function paintTrail(b) {
-  const p = pose(b),
+  const p = brushPose(b),
     old = b.prev || p;
   const da = angleDiff(p.a, old.a);
   const count = Math.max(
@@ -265,6 +273,7 @@ function paintTrail(b) {
 }
 function act(b, action) {
   if (b.action === "dead") return;
+  updateIdle(b, false, 0);
   b.carriedFlinch = (action === "soft" || action === "hard") &&
     state.hold?.b === b && state.hold.dragging;
   b.action = action;
@@ -330,6 +339,19 @@ function releaseHold(time, cancel = false) {
   }
   state.hold = null;
 }
+function updateIdle(b, idle, dt) {
+  if (!idle) {
+    b.idleTime = null;
+    b.bodyOffsetY = 0;
+    return;
+  }
+  const settings = idleSprite.settings;
+  const duration = settings.holds.idle;
+  b.idleTime = ((b.idleTime ?? 0) + dt) % duration;
+  const pose = sampleTrack(settings.actions.idle?.body, 1000 * b.idleTime / duration);
+  // Subpixel steps let the silhouette cache span frames during the subtle bob.
+  b.bodyOffsetY = Math.round(pose.y * 16) / 16;
+}
 function advance(b, dt) {
   b.age += dt;
   if (b.action === "dead") return;
@@ -356,6 +378,7 @@ function advance(b, dt) {
   }
   const flat = nearestFlatFood(b.x,b.y,soonest);
   if(flat){nearest=flat;pursuitSpeed=1;}
+  updateIdle(b, !nearest && b.action === "default", dt);
   let goal = b.dir;
   const wall = wallLimits(b, b.dir + Math.PI / 2, b.scale);
   const chasing = nearest && b.action !== "eat";
@@ -436,7 +459,7 @@ function drawTrails(c, photo) {
   c.drawImage(trail, 0, 0, W, H);
   for (const b of state.bugs) {
     if (photo && b.action === "dead") continue;
-    const p = pose(b);
+    const p = brushPose(b);
     c.save();
     c.translate(p.x, p.y);
     c.rotate(p.a);

@@ -2,6 +2,7 @@
 const windowNames = {
   lab: "bug lab",
   food: "food textures",
+  tuning: "tuning workbench",
   tank: "bug tank",
   color: "color picker",
   help: "intern handbook",
@@ -14,6 +15,7 @@ const icons = {
   help: ["a7ade", 37],
 };
 const toolNames = {
+  tuning: "Tuning workbench",
   lab: "Spider lab",
   tank: "Bug tank",
   color: "Color picker",
@@ -59,7 +61,7 @@ function labIcon() {
 }
 function makeToolbar() {
   for (const [group, ids] of [
-    ["topTools", ["lab", "tank", "color"]],
+    ["topTools", ["lab", "tank", "color", "tuning"]],
     ["bottomTools", ["reset", "photo", "help"]],
   ]) {
     for (const id of ids) {
@@ -68,6 +70,13 @@ function makeToolbar() {
       button.dataset.tip = toolNames[id];
       button.setAttribute("aria-label", toolNames[id]);
       if (id === "lab") button.append(labIcon());
+      else if (id === "tuning") {
+        const icon = document.createElement("span");
+        icon.className = "tuning-icon";
+        icon.setAttribute("aria-hidden", "true");
+        icon.append(document.createElement("i"), document.createElement("i"), document.createElement("i"));
+        button.append(icon);
+      }
       else {
         const [file, w] = icons[id],
           img = new Image();
@@ -127,6 +136,7 @@ function resetDraft() {
 }
 function setOpen(name, open) {
   windows.get(name).hidden = !open;
+  if (name === "tuning" && !open) windows.get(name).querySelector("#trialHost").replaceChildren();
   if(name==="food"){
     state.foodMode=open;
     if(!open)foodStroke=null;
@@ -173,6 +183,7 @@ function createWindow(name) {
   windows.set(name, el);
   const pos = {
     lab: [0.58, 0.025],
+    tuning: [0.12, 0.04],
     color: [0.1, 0.37],
     tank: [0.36, 0.19],
     help: [0.17, 0.12],
@@ -205,6 +216,7 @@ function createWindow(name) {
     fitWindow(el);
   };
   if (name === "food") setupFoodPanel(el);
+  if (name === "tuning") setupWorkbench(el);
   if (name === "lab") setupLab(el);
   if (name === "color") setupPicker(el);
   if (name === "tank") refreshTank();
@@ -372,7 +384,7 @@ function setupPicker(el) {
         Array.from(box.querySelectorAll("input"), (i) =>
           (+i.value).toString(16).padStart(2, "0"),
         ).join("");
-      b.prev = pose(b);
+      b.prev = brushPose(b);
     };
   }
   syncPicker();
@@ -426,6 +438,7 @@ async function init() {
     await Promise.all([loadSprite(), plateArt.decode()]);
     resetDraft();
     state.ready = true;
+    if (pageMode === "tuning") toggleWindow("tuning");
     const first = spawn(W * 0.27, H * 0.68, true);
     // Let the first live specimen walk onto the sheet, leaving its first mark.
     if (first) for (let i = 0; i < 90; i++) advance(first, 1 / 60);
@@ -439,8 +452,5 @@ async function init() {
     console.error(error);
   }
 }
-if (pageMode === "tuning") initWorkbench();
-else {
-  if (pageMode === "preview") document.body.classList.add("trial");
-  init();
-}
+if (pageMode === "preview") document.body.classList.add("trial");
+init();
