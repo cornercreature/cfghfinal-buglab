@@ -323,7 +323,7 @@ function drawFood(c) {
     c.fillRect(f.x - metrics.width / 2, f.y - metrics.alphabeticBaseline + 2*size/21, metrics.width, size/21);
   }
 }
-function drawTrails(c, photo) {
+function drawTrails(c, spiders) {
   c.save();
   c.setTransform(DPR, 0, 0, DPR, 0, 0);
   c.clearRect(0, 0, W, H);
@@ -331,8 +331,7 @@ function drawTrails(c, photo) {
   for (const tile of trailPages.values()) {
     if (visibleTile(tile)) drawWorldTile(c, tile.canvas, tile.x, tile.y);
   }
-  for (const b of state.bugs) {
-    if (photo && b.action === "dead") continue;
+  for (const b of spiders) {
     const p = brushPose(b);
     c.save();
     c.translate(p.x, p.y);
@@ -346,15 +345,14 @@ function drawTrails(c, photo) {
   }
   c.restore();
 }
-function drawScene(c, photo = false) {
-  drawTrails(photo ? c : trailCtx, photo);
+function drawScene(c, photo = false, spiders = state.bugs) {
+  drawTrails(photo ? c : trailCtx, spiders);
   c.save();
   c.setTransform(DPR, 0, 0, DPR, 0, 0);
   if (!photo) c.clearRect(0, 0, W, H);
   applyCamera(c);
   drawFood(c);
-  for (const b of state.bugs) {
-    if (photo && b.action === "dead") continue;
+  for (const b of spiders) {
     const p = pose(b);
     drawTile(c, b, p.x, p.y, p.a, p.s, p.alpha);
   }
@@ -562,11 +560,11 @@ function resetPlate() {
   drawScene(screenCtx);
   notify("Plate cleared. Tank kept.");
 }
-async function photograph() {
+async function photograph(showSpiders) {
   const layer = document.createElement("canvas");
   layer.width = scene.width;
   layer.height = scene.height;
-  drawScene(layer.getContext("2d"), true);
+  drawScene(layer.getContext("2d"), true, showSpiders ? state.bugs : []);
   const out = document.createElement("canvas");
   out.width = layer.width;
   out.height = layer.height;

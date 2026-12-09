@@ -7,6 +7,7 @@ const windowNames = {
   tank: "bug tank",
   color: "color picker",
   help: "intern handbook",
+  photo: "Download",
 };
 const icons = {
   tank: ["9e114", 75],
@@ -22,7 +23,7 @@ const toolNames = {
   tank: "Bug tank",
   color: "Color picker",
   reset: "Reset plate",
-  photo: "Take photograph",
+  photo: "Download",
   help: "Help",
 };
 const slotImages = ["80451", "6c34a", "8b38a", "cb4c9", "25399", "c8560"];
@@ -99,7 +100,14 @@ function makeToolbar() {
       button.onclick = () => {
         if (!state.ready) return;
         if (id === "reset") resetPlate();
-        else if (id === "photo") photograph();
+        else if (id === "photo") {
+          createWindow(id);
+          setOpen(id, true);
+          const win = windows.get(id);
+          win.style.zIndex = ++topWindow;
+          fitWindow(win);
+          win.querySelector("input").focus();
+        }
         else toggleWindow(id);
       };
       $(group).append(button);
@@ -202,6 +210,7 @@ function createWindow(name) {
     diet: [0.12, 0.28],
     tank: [0.36, 0.19],
     help: [0.17, 0.12],
+    photo: [0.7, 0.6],
     food: [0.72,0.32],
   }[name];
   el.style.left = W * pos[0] + "px";
@@ -245,11 +254,13 @@ function createWindow(name) {
   if (name === "lab") setupLab(el);
   if (name === "color") setupPicker(el);
   if (name === "tank") refreshTank();
+  if (name === "photo") el.querySelector("[data-download]").onclick =
+    () => photograph(el.querySelector("input").checked);
 }
 function openEditingWindows() {
   for (const [side, names] of [
     ["left", ["lab", "tank", "tuning"]],
-    ["right", ["food", "diet", "color"]],
+    ["right", ["food", "diet", "color", "photo"]],
   ]) {
     const dock = document.createElement("div");
     dock.className = "editor-dock " + side;

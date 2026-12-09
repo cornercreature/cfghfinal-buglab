@@ -579,3 +579,5 @@ input[type="range"]::-moz-range-thumb {
 #oilMode[aria-pressed=true] + #oilSettings { z-index: 6; }
 .editor-dock.right > .window[data-name="diet"] { flex-shrink: 0; max-height: 40vh; }
 .editor-dock .lab-inner { width: 100%; }
+.download-controls { display: grid; justify-items: start; gap: 8px; padding: 10px; font-size: 14px; }
+.editor-dock.right > .window[data-name="photo"] { flex-shrink: 0; max-height: 18vh; }
