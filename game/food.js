@@ -353,6 +353,7 @@ function setupFoodPanel(el) {
   for (const button of el.querySelectorAll("[data-texture]"))
     button.onclick = () => {
       foodBrush.texture = button.dataset.texture;
+      $("sequenceForm").hidden = !state.foodMode || foodBrush.texture !== "alphabet";
       for (const choice of el.querySelectorAll("[data-texture]"))
         choice.setAttribute("aria-pressed", String(choice === button));
       const pencil = foodBrush.texture === "pencil";

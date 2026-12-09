@@ -409,8 +409,18 @@ function hitBug(x, y) {
 }
 let consumedPointer = null;
 let foodStroke = null;
+let alphabetSequence = "";
+let sequenceIndex = 0;
 function dropLetter(x, y) {
-  state.food.push({x, y, fontSize: 21 / camera.zoom, letter: String.fromCharCode(65 + Math.floor(Math.random() * 26))});
+  let letter;
+  if (alphabetSequence) {
+    letter = alphabetSequence[sequenceIndex];
+    sequenceIndex = (sequenceIndex + 1) % alphabetSequence.length;
+    if (letter === " ") return;
+  } else {
+    letter = String.fromCharCode(65 + Math.floor(Math.random() * 26));
+  }
+  state.food.push({x, y, fontSize: 21 / camera.zoom, letter});
 }
 function extendFoodStroke(e) {
   const stroke = foodStroke;

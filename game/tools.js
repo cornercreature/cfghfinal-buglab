@@ -62,6 +62,13 @@ function labIcon() {
   return div;
 }
 function makeToolbar() {
+  $("sequenceForm").onsubmit = event => {
+    event.preventDefault();
+    const input = $("alphabetSequence");
+    alphabetSequence = input.value.replace(/[^a-zA-Z ]/g, "").toUpperCase();
+    sequenceIndex = 0;
+    input.value = alphabetSequence;
+  };
   for (const [group, ids] of [
     ["topTools", ["lab", "tank", "color", "diet", "tuning"]],
     ["bottomTools", ["reset", "photo", "help"]],
@@ -142,6 +149,7 @@ function setOpen(name, open) {
   if (name === "tuning" && !open) windows.get(name).querySelector("#trialHost").replaceChildren();
   if(name==="food"){
     state.foodMode=open;
+    $("sequenceForm").hidden = !open || foodBrush.texture !== "alphabet";
     if(!open)foodStroke=null;
     $("foodMode").setAttribute("aria-pressed",String(open));
     return;

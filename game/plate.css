@@ -528,3 +528,20 @@ input[type="range"]::-moz-range-thumb {
 .diet-editor button[aria-pressed=true]{background:#ddd}
 .tool-group{gap:clamp(2px,1vh,12px)}
 .diet-label{max-width:95%;overflow:hidden;text-overflow:ellipsis}
+#sequenceForm:not([hidden]) {
+  position: absolute;
+  z-index: 19;
+  bottom: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 95%;
+  padding: 6px 10px;
+  background: white;
+  border: 1px solid #ccc;
+  border-radius: 8px;
+}
+#alphabetSequence { min-width: 0; }
+#sequenceForm:not([hidden]) ~ #message { bottom: 60px; }

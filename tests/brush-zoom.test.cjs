@@ -51,3 +51,30 @@ test("held food and oil tools sample the current zoom", () => runCheck(async (br
   await page.mouse.up();
   assert.deepEqual(await page.evaluate(()=>oilSegments.map(s=>[s.ax,s.x,s.r])),[[360,360,24],[180,200,12]]);
 },path.resolve(__dirname,"../game")));
+
+test("direct file launch loads spider artwork and paints repeating alphabet strokes", () => runCheck(async (browser)=>{
+  const page = await browser.newPage();
+  await page.goto(require("node:url").pathToFileURL(path.resolve(__dirname, "../game/index.html")).href);
+  await page.waitForFunction(() => state.ready);
+  assert(await page.evaluate(() => [walkingSprite, idleSprite].every(sprite =>
+    Object.values(sprite.images).every(image => image.complete && image.naturalWidth > 0))));
+  await page.evaluate(() => closeAllTools());
+  await page.click("#foodMode");
+  const input = page.getByLabel("Alphabet sequence");
+  await input.fill("a  b!");
+  await input.press("Enter");
+  await page.mouse.move(120, 110);
+  await page.mouse.down();
+  await page.mouse.move(216, 110);
+  await page.mouse.up();
+  await page.click('[data-texture="flat"]');
+  assert(await input.isHidden());
+  await page.click('[data-texture="alphabet"]');
+  assert(await input.isVisible());
+  await page.mouse.click(260, 110);
+  assert.deepEqual(await page.evaluate(() => state.food.map(f => [f.letter,f.x])), [["A",120],["B",216],["A",260]]);
+  await input.fill("");
+  await input.press("Enter");
+  await page.mouse.click(280, 110);
+  assert.match(await page.evaluate(() => state.food[3].letter), /^[A-Z]$/);
+},path.resolve(__dirname,"../game")));

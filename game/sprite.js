@@ -1,12 +1,9 @@
 "use strict";
 // The saved workbench sprite supplies the artwork, assembly, clip timing and action tracks.
 let data, walkingSprite, idleSprite;
-async function readSpriteAsset(url, legsOnly = false) {
-  const response = await fetch(url);
-  if (!response.ok) throw new Error("Sprite could not load.");
-  const sprite = await response.json();
+async function decodeSprite(sprite) {
   const images = {};
-  const names = legsOnly ? ["left", "right"] : Object.keys(sprite.artwork);
+  const names = Object.keys(sprite.artwork);
   await Promise.all(
     names.map(async name => {
       const img = new Image();
@@ -19,8 +16,8 @@ async function readSpriteAsset(url, legsOnly = false) {
 }
 async function loadSprite() {
   [walkingSprite, idleSprite] = await Promise.all([
-    readSpriteAsset("assets/spidersprite.spider"),
-    readSpriteAsset("assets/spider-idle-final.spider", true),
+    decodeSprite(gameSprites.walking),
+    decodeSprite(gameSprites.idle),
   ]);
   data = walkingSprite.settings;
 }
