@@ -158,7 +158,7 @@ function createFoodTile(tx, ty) {
       return p && {...p, x:p.x+ox, y:p.y+oy};
     },
     draw(c) {
-      const draw = layer => c.drawImage(layer,pad,pad,worldTileSize,worldTileSize,tx,ty,worldTileSize,worldTileSize);
+      const draw = layer => drawWorldTile(c, layer, tx, ty, pad);
       draw(foodCanvas);
       if (metal) {metal.flushChrome(); draw(metal.metalSurface);}
       draw(markerLayer);

@@ -294,6 +294,7 @@ function advance(b, dt) {
   const flat = nearestFlatFood(b.x,b.y,soonest);
   if(flat){nearest=flat;pursuitSpeed=1;}
   updateIdle(b, !nearest && b.action === "default", dt);
+  if (b.idleTime !== null) return;
   let goal = b.dir;
   const offscreen = b.x < camera.x || b.x > camera.x+W/camera.zoom ||
     b.y < camera.y || b.y > camera.y+H/camera.zoom;
@@ -353,7 +354,9 @@ function drawTrails(c, photo) {
   c.setTransform(DPR, 0, 0, DPR, 0, 0);
   c.clearRect(0, 0, W, H);
   applyCamera(c);
-  for (const tile of trailPages.values()) if (visibleTile(tile)) c.drawImage(tile.canvas,tile.x,tile.y);
+  for (const tile of trailPages.values()) {
+    if (visibleTile(tile)) drawWorldTile(c, tile.canvas, tile.x, tile.y);
+  }
   for (const b of state.bugs) {
     if (photo && b.action === "dead") continue;
     const p = brushPose(b);

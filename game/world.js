@@ -32,6 +32,20 @@ function applyCamera(c) {
   c.scale(camera.zoom,camera.zoom);
   c.translate(-camera.x,-camera.y);
 }
+// Composite neighboring raster tiles against the same backing-pixel boundary.
+// Round both ends independently: rounding the width can leave a one-pixel gap.
+function drawWorldTile(c, layer, x, y, inset = 0) {
+  const scale = DPR * camera.zoom;
+  const left = Math.round((x - camera.x) * scale);
+  const top = Math.round((y - camera.y) * scale);
+  const right = Math.round((x + worldTileSize - camera.x) * scale);
+  const bottom = Math.round((y + worldTileSize - camera.y) * scale);
+  c.save();
+  c.resetTransform();
+  c.drawImage(layer, inset, inset, worldTileSize, worldTileSize,
+    left, top, right - left, bottom - top);
+  c.restore();
+}
 function zoomAt(x,y,factor) {
   const old=camera.zoom;
   camera.zoom=clamp(old*factor,0.125,8);
