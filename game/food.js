@@ -108,24 +108,26 @@ function createFoodTile(tx, ty) {
     const size = stroke.pixelSize;
     const column = Math.floor((x + ox) / size);
     const row = Math.floor((y + oy) / size);
-    const previous = stroke.pixelCell;
-    const startColumn = previous?.column ?? Math.floor((stroke.x + ox) / size);
-    const startRow = previous?.row ?? Math.floor((stroke.y + oy) / size);
+    const startColumn = Math.floor((stroke.x + ox) / size);
+    const startRow = Math.floor((stroke.y + oy) / size);
+    const previous = stroke.pixelCell?.size === size &&
+      stroke.pixelCell.column === startColumn && stroke.pixelCell.row === startRow;
     const dx = column - startColumn, dy = row - startRow;
     const steps = Math.max(Math.abs(dx), Math.abs(dy));
     markerInk.fillStyle = stroke.pixelColor;
     for (let i = previous ? 1 : 0; i <= steps; i++) {
       const t = steps ? i / steps : 0;
-      const left = Math.round(startColumn + dx * t) * size - ox;
-      const top = Math.round(startRow + dy * t) * size - oy;
-      markerInk.fillRect(left, top, size, size);
-      for(let py=Math.max(0,top);py<Math.min(markerLayer.height,top+size);py++) {
-        const lo=Math.max(0,left), hi=Math.min(markerLayer.width,left+size);
+      const col = Math.round(startColumn + dx * t), rowIndex = Math.round(startRow + dy * t);
+      const left = Math.round(col*size) - ox, top = Math.round(rowIndex*size) - oy;
+      const right = Math.round((col+1)*size) - ox, bottom = Math.round((rowIndex+1)*size) - oy;
+      markerInk.fillRect(left, top, right-left, bottom-top);
+      for(let py=Math.max(0,top);py<Math.min(markerLayer.height,bottom);py++) {
+        const lo=Math.max(0,left), hi=Math.min(markerLayer.width,right);
         if(hi>lo) overlayTypes.fill(3,py*markerLayer.width+lo,py*markerLayer.width+hi);
       }
-      markFoodTiles(left, top, left + size, top + size);
+      markFoodTiles(left, top, right, bottom);
     }
-    stroke.pixelCell = { column, row };
+    stroke.pixelCell = { column, row, size };
   }
   function nearestFlatFood(x, y, maxDistance,type) {
     syncFoodTiles();
@@ -227,11 +229,12 @@ function biteFood(target,r) {
   visitTiles(foodPages,x,y,x,y,r+96,null,tile=>tile.bite(x,y,r,type));
 }
 function paintFoodSection(stroke,x,y) {
-  const pad = Math.max(stroke.width,stroke.pencilWidth,stroke.pixelSize)+96;
+  const sample = {...stroke, width:stroke.width/camera.zoom,
+    pencilWidth:stroke.pencilWidth/camera.zoom, pixelSize:stroke.pixelSize/camera.zoom};
+  const pad = Math.max(sample.width,sample.pencilWidth,sample.pixelSize)+96;
   let next;
   visitTiles(foodPages,stroke.x,stroke.y,x,y,pad,createFoodTile,tile=>{
-    const sample = {...stroke, pencil:stroke.pencil && {...stroke.pencil}};
-    next = tile.paint(sample,x,y);
+    next = tile.paint({...sample, pencil:stroke.pencil && {...stroke.pencil}},x,y);
   });
   for(const key of ["distance","heading","pencil","pixelCell","markerRGB"]) stroke[key]=next[key];
 }

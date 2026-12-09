@@ -48,7 +48,7 @@ function drawWorldTile(c, layer, x, y, inset = 0) {
 }
 function zoomAt(x,y,factor) {
   const old=camera.zoom;
-  camera.zoom=clamp(old*factor,0.125,8);
+  camera.zoom=clamp(old*factor,0.125,1);
   camera.x+=x*(1/old-1/camera.zoom);
   camera.y+=y*(1/old-1/camera.zoom);
   $("zoomValue").textContent=Math.round(camera.zoom*100)+"%";
@@ -67,7 +67,8 @@ function setupCamera() {
   $("zoomIn").onclick=()=>zoomAt(W/2,H/2,1.25);
   $("zoomOut").onclick=()=>zoomAt(W/2,H/2,0.8);
   $("zoomValue").onclick=()=>zoomAt(W/2,H/2,1/camera.zoom);
-  plate.addEventListener("wheel",e=>{
+  $("desktop").addEventListener("wheel",e=>{
+    if (e.target !== plate && e.target !== $("desktop")) return;
     e.preventDefault();
     const delta=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?H:1);
     zoomAt(e.clientX,e.clientY,Math.exp(-delta*.002));

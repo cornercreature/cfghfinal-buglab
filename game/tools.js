@@ -257,7 +257,7 @@ function setupLab(el) {
       notify("That variety is already in the tank.");
       return;
     }
-    if (state.tank.length === 6) {
+    if (state.tank.length >= 6) {
       notify("Tank full. Remove a variety to make room.");
       return;
     }
@@ -290,17 +290,19 @@ function refreshDraft(el) {
 }
 function saveTank() {
   try {
-    sessionStorage.setItem("buglab-tank-v1", JSON.stringify(state.tank));
+    sessionStorage.setItem("buglab-tank-v1", JSON.stringify(state.tank.filter(v => !v.starter)));
   } catch {}
 }
 function restoreTank() {
+  let previousDiet;
   try {
+    previousDiet = JSON.parse(sessionStorage.getItem("buglab-starter-diet"));
     const list = JSON.parse(sessionStorage.getItem("buglab-tank-v1"));
     if (Array.isArray(list))
       state.tank = list
         .filter(
           (v) =>
-            ["ellipse", "rectangle"].includes(v.shape) &&
+            ["ellipse", "rectangle"].includes(v?.shape) &&
             v.w >= 45 &&
             v.w <= 260 &&
             v.h >= 55 &&
@@ -314,8 +316,19 @@ function restoreTank() {
         variety.diet = validRule(legacy) ? [legacy] : null;
       }
     }
-    saveTank();
   } catch {}
+  let diet = randomDiet();
+  if (pageMode === "preview" && Array.isArray(previousDiet) && validDiet(previousDiet)) {
+    diet = previousDiet;
+  } else {
+    if (JSON.stringify(diet) === JSON.stringify(previousDiet)) {
+      diet[0] = Object.keys(paintNames).find(rule => !diet.includes(rule));
+    }
+    try {
+      sessionStorage.setItem("buglab-starter-diet", JSON.stringify(diet));
+    } catch {}
+  }
+  state.tank.unshift({starter: true, shape: "ellipse", w: 130, h: 210, color: "#65ff93", diet});
 }
 function preview(cv, b, angle = 0.3) {
   const w = cv.clientWidth,
@@ -347,20 +360,23 @@ function refreshTank() {
   if (!el) return;
   const grid = el.querySelector(".tank-grid");
   grid.replaceChildren();
-  for (let i = 0; i < 6; i++) {
+  // Keep all saved varieties accessible when a full tank gains its starter.
+  const slots = Math.max(6, state.tank.length);
+  for (let i = 0; i < slots; i++) {
     const slot = document.createElement("div");
     slot.className = "slot";
     slot.style.background =
-      "url(assets/" + slotImages[i] + ".svg) center / 100% 100%";
+      "url(assets/" + slotImages[i % slotImages.length] + ".svg) center / 100% 100%";
     if (state.tank[i]) {
       const v = state.tank[i],
         cv = document.createElement("canvas");
       cv.className = "specimen";
-      cv.setAttribute("aria-label", v.shape + " variety");
+      cv.setAttribute("aria-label", v.starter ? "Starter spider" : v.shape + " variety");
       slot.append(cv);
       const label = document.createElement("span");
       label.className = "diet-label";
       label.textContent = v.diet==="random" ? "Random at birth" : v.diet?.map(labelRule).join(" › ") || "Choose diet in lab";
+      if (v.starter) label.textContent = "Starter · " + label.textContent;
       label.title = label.textContent;
       slot.append(label);
       const rem = document.createElement("button");
@@ -379,7 +395,7 @@ function refreshTank() {
     grid.append(slot);
   }
   el.querySelector(".tank-count").textContent =
-    state.tank.length + " / 6 varieties";
+    state.tank.length + " / " + slots + " varieties";
 }
 function setupPicker(el) {
   const box = el.querySelector(".rgb");

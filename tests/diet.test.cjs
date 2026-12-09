@@ -34,10 +34,43 @@ test("ranked birth diet, independent reordering and edible targets", () =>
     const rows = page.locator('[data-name="diet"] li');
     await rows.nth(2).dragTo(rows.first());
     assert.equal(await priority(), "A");
-    assert.deepEqual(await page.evaluate(() => state.tank[0].diet), ["Z","metal","vowels"]);
+    assert.deepEqual(await page.evaluate(() => state.tank.find(v => !v.starter).diet), ["Z","metal","vowels"]);
     await page.evaluate(() => {state.food = state.food.filter(f => f.letter === "B");});
     assert.equal(await priority(), "metal");
     await page.evaluate(() => {foodPages.clear();});
     assert.equal(await priority(), null);
     await page.waitForFunction(() => state.selected.idleTime !== null);
+  }, path.resolve(__dirname, "../game")));
+
+test("tank starter gets a new ranked diet on reload and keeps saved varieties", () =>
+  runCheck(async (browser, url) => {
+    const page = await browser.newPage();
+    // Exercise the case where the random draw repeats on refresh.
+    await page.addInitScript(() => { Math.random = () => 0.4; });
+    await page.goto(url);
+    await page.click('[data-tool="tank"]');
+    const starter = page.getByLabel("Starter spider");
+    await starter.waitFor();
+    const firstDiet = await page.evaluate(() => state.tank[0].diet);
+    assert(await page.evaluate(() => validDiet(state.tank[0].diet)));
+    await page.evaluate(() => {
+      state.tank.push({shape:"rectangle", w:90, h:150, color:"#112233", diet:["Z"]});
+      saveTank();
+    });
+    await page.reload();
+    await page.click('[data-tool="tank"]');
+    await starter.waitFor();
+    const result = await page.evaluate(() => {
+      const [starter, saved] = state.tank;
+      const count = state.bugs.length;
+      spawn(120, 120, starter);
+      return {count, varieties:state.tank.length, saved:saved.diet, diet:starter.diet,
+        valid:validDiet(starter.diet), born:state.bugs[0].diet};
+    });
+    assert.equal(result.count, 0);
+    assert.equal(result.varieties, 2);
+    assert.deepEqual(result.saved, ["Z"]);
+    assert(result.valid);
+    assert.notDeepEqual(result.diet, firstDiet);
+    assert.deepEqual(result.born, result.diet);
   }, path.resolve(__dirname, "../game")));

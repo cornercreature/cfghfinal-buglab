@@ -12,19 +12,19 @@ function closestPoint(x, y, ax, ay, bx, by) {
 }
 function applyOil(e, first = false) {
   const {x,y} = worldPoint(e);
-  if (first) oilStroke = {id: e.pointerId, x, y};
+  if (first) oilStroke = {id: e.pointerId, clientX:e.clientX, clientY:e.clientY};
   if (!oilStroke || oilStroke.id !== e.pointerId) return;
-  const {x: ax, y: ay} = oilStroke;
+  const {x: ax, y: ay} = worldPoint(oilStroke);
   if (!first && ax === x && ay === y) return;
-  const r = $("oilSize").valueAsNumber / 2;
+  const r = $("oilSize").valueAsNumber / (2 * camera.zoom);
   const segment = {ax, ay, x, y, r, expires: performance.now() + 1000 * $("oilTime").valueAsNumber};
   segment.left = Math.min(ax,x) - r;
   segment.right = Math.max(ax,x) + r;
   segment.top = Math.min(ay,y) - r;
   segment.bottom = Math.max(ay,y) + r;
   oilSegments.push(segment);
-  oilStroke.x = x;
-  oilStroke.y = y;
+  oilStroke.clientX = e.clientX;
+  oilStroke.clientY = e.clientY;
   paintOil(segment);
   eraseFood(ax,ay,x,y,r);
   state.food = state.food.filter(f => {

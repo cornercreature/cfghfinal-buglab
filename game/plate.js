@@ -321,13 +321,14 @@ function advance(b, dt) {
 function drawFood(c) {
   for (const tile of foodPages.values()) if (visibleTile(tile)) tile.draw(c);
   c.fillStyle = "#0009FF";
-  c.font = 'normal 21px "Times New Roman", Times, serif';
   c.textAlign = "center";
   c.textBaseline = "middle";
   for (const f of state.food) {
+    const size = f.fontSize ?? 21;
+    c.font = `normal ${size}px "Times New Roman", Times, serif`;
     c.fillText(f.letter, f.x, f.y);
     const metrics = c.measureText(f.letter);
-    c.fillRect(f.x - metrics.width / 2, f.y - metrics.alphabeticBaseline + 2, metrics.width, 1);
+    c.fillRect(f.x - metrics.width / 2, f.y - metrics.alphabeticBaseline + 2*size/21, metrics.width, size/21);
   }
 }
 function drawTrails(c, photo) {
@@ -409,11 +410,16 @@ function hitBug(x, y) {
 let consumedPointer = null;
 let foodStroke = null;
 function dropLetter(x, y) {
-  state.food.push({x, y, letter: String.fromCharCode(65 + Math.floor(Math.random() * 26))});
+  state.food.push({x, y, fontSize: 21 / camera.zoom, letter: String.fromCharCode(65 + Math.floor(Math.random() * 26))});
 }
 function extendFoodStroke(e) {
   const stroke = foodStroke;
   if (!stroke || stroke.id !== e.pointerId) return;
+  const dxScreen=e.clientX-stroke.clientX, dyScreen=e.clientY-stroke.clientY;
+  if (!dxScreen && !dyScreen) return;
+  Object.assign(stroke, worldPoint(stroke));
+  stroke.clientX=e.clientX;
+  stroke.clientY=e.clientY;
   const {x,y} = worldPoint(e);
   if (stroke.texture !== "alphabet") {
     if (x !== stroke.x || y !== stroke.y) paintFoodSection(stroke, x, y);
@@ -422,7 +428,8 @@ function extendFoodStroke(e) {
     return;
   }
   const dx = x - stroke.x, dy = y - stroke.y;
-  const length = Math.hypot(dx, dy);
+  // Keep spacing progress in screen pixels across zoom changes.
+  const length = Math.hypot(dxScreen, dyScreen);
   let distance = stroke.remaining;
   while (distance <= length) {
     dropLetter(stroke.x + dx * distance / length, stroke.y + dy * distance / length);
@@ -467,7 +474,8 @@ document.addEventListener(
       applyOil(e, true);
     } else if (state.foodMode) {
       const step = $("letterStep").valueAsNumber;
-      foodStroke = {...foodBrush, colors: foodBrush.colors.slice(), id: e.pointerId, x, y, step, remaining: step};
+      foodStroke = {...foodBrush, colors: foodBrush.colors.slice(), id: e.pointerId, x, y,
+        clientX:e.clientX, clientY:e.clientY, step, remaining: step};
       if (foodStroke.texture === "alphabet") dropLetter(x, y);
       else paintFoodSection(foodStroke, x, y);
     } else spawn(x, y);
