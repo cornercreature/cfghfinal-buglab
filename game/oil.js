@@ -11,9 +11,9 @@ function closestPoint(x, y, ax, ay, bx, by) {
   return {x: ax + t * dx, y: ay + t * dy};
 }
 function applyOil(e, first = false) {
-  if (first) oilStroke = {id: e.pointerId, x: e.clientX, y: e.clientY};
+  const {x,y} = worldPoint(e);
+  if (first) oilStroke = {id: e.pointerId, x, y};
   if (!oilStroke || oilStroke.id !== e.pointerId) return;
-  const x = clamp(e.clientX, 0, W), y = clamp(e.clientY, 0, H);
   const {x: ax, y: ay} = oilStroke;
   if (!first && ax === x && ay === y) return;
   const r = $("oilSize").valueAsNumber / 2;
@@ -26,29 +26,31 @@ function applyOil(e, first = false) {
   oilStroke.x = x;
   oilStroke.y = y;
   paintOil(segment);
-  if(foodTiles.size || dirtyFoodTiles.size)flatMark(ax,ay,x,y,r,null);
+  eraseFood(ax,ay,x,y,r);
   state.food = state.food.filter(f => {
     const p = closestPoint(f.x, f.y, ax, ay, x, y);
     return Math.hypot(p.x - f.x, p.y - f.y) > r;
   });
 }
 function paintOil({ax, ay, x, y, r}) {
-  ink.save();
-  ink.globalCompositeOperation = "destination-out";
-  ink.beginPath();
-  if (ax === x && ay === y) {
-    ink.arc(x, y, r, 0, 2 * Math.PI);
-    ink.fillStyle = "white";
-    ink.fill();
-  } else {
-    ink.moveTo(ax, ay);
-    ink.lineTo(x, y);
-    ink.strokeStyle = "white";
-    ink.lineWidth = r * 2;
-    ink.lineCap = "round";
-    ink.stroke();
-  }
-  ink.restore();
+  visitTiles(trailPages, ax,ay,x,y,r+1,null,({ink})=>{
+    ink.save();
+    ink.globalCompositeOperation = "destination-out";
+    ink.beginPath();
+    if (ax === x && ay === y) {
+      ink.arc(x, y, r, 0, 2 * Math.PI);
+      ink.fillStyle = "white";
+      ink.fill();
+    } else {
+      ink.moveTo(ax, ay);
+      ink.lineTo(x, y);
+      ink.strokeStyle = "white";
+      ink.lineWidth = r * 2;
+      ink.lineCap = "round";
+      ink.stroke();
+    }
+    ink.restore();
+  });
 }
 // Sample long moves too, so even a fast pointer drag cannot jump a fresh stripe.
 function oilContact(b, x, y) {

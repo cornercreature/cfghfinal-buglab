@@ -430,19 +430,20 @@ document.addEventListener("keydown", (e) => {
   }
 });
 async function init() {
+  setupCamera();
   makeToolbar();
   resizeGame();
   restoreTank();
   window.addEventListener("resize", resizeGame);
   try {
-    await Promise.all([loadSprite(), plateArt.decode()]);
+    await loadSprite();
     resetDraft();
     state.ready = true;
     if (pageMode === "tuning") toggleWindow("tuning");
     const first = spawn(W * 0.27, H * 0.68, true);
     // Let the first live specimen walk onto the sheet, leaving its first mark.
     if (first) for (let i = 0; i < 90; i++) advance(first, 1 / 60);
-    notify("Click the oval to spawn a spider.", 3400);
+    notify("Click the canvas to spawn a spider.", 3400);
     requestAnimationFrame(tick);
   } catch (error) {
     notify(

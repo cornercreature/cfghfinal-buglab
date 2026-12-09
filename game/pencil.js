@@ -25,7 +25,7 @@ function makeGraphiteGrain() {
   return tile;
 }
 
-function graphitePattern(lightness) {
+function graphitePattern(lightness, markerInk) {
   if (graphiteFinish?.lightness === lightness) return graphiteFinish.pattern;
   graphiteGrain ??= makeGraphiteGrain();
   const tile = graphiteGrain.cloneNode();
@@ -49,7 +49,7 @@ function pencilNoise(distance, seed) {
   return sample(i) + (sample(i + 1) - sample(i)) * t * t * (3 - 2 * t);
 }
 
-function paintPencil(stroke, x, y) {
+function paintPencil(stroke, x, y, markerInk, markFoodTiles) {
   const width = stroke.pencilWidth;
   const step = Math.max(0.4, width * 0.12);
   const first = !stroke.pencil;
@@ -59,7 +59,7 @@ function paintPencil(stroke, x, y) {
       seed: Math.floor(Math.random() * 0x7fffffff),
       cos: Math.cos(angle),
       sin: Math.sin(angle),
-      pattern: graphitePattern(stroke.pencilLightness),
+      pattern: graphitePattern(stroke.pencilLightness, markerInk),
       pressure: 0.75 + Math.random() * 0.25,
       distance: 0,
       next: 0,
@@ -95,7 +95,6 @@ function paintPencil(stroke, x, y) {
   }
   markerInk.restore();
   tip.distance = end;
-  markerUsed = true;
   const pad = width * 0.65 + jitter + 1;
   markFoodTiles(Math.min(x, stroke.x) - pad, Math.min(y, stroke.y) - pad,
     Math.max(x, stroke.x) + pad, Math.max(y, stroke.y) + pad);

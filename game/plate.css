@@ -40,7 +40,7 @@ button:disabled {
 #plate {
   position: absolute;
   inset: 0;
-  background: #f1f1f1 url("assets/cb2f3.svg") center/100% 100% no-repeat;
+  background: #f1f1f1;
   cursor: crosshair;
 }
 #tools {
@@ -516,3 +516,6 @@ input[type="range"]::-moz-range-thumb {
 #markerFinish, #metalFinish { margin-top:14px; }
 #metalFinish label + label { margin-top:12px; }
 #pixelColor, #markerColor, #metalTint { vertical-align:middle; width:36px; padding:1px; border:1px solid #bbb; background:white; }
+#cameraTools{position:absolute;right:16px;top:16px;z-index:3;display:flex;background:white;border:1px solid #ddd;border-radius:9px;overflow:hidden}
+#cameraTools button{background:white;border:0;min-height:36px;padding:0 10px}
+#cameraTools button:hover,#cameraTools button[aria-pressed=true]{background:#e4e4e4}

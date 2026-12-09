@@ -1,154 +1,194 @@
 "use strict";
-
-// Each occupied tile keeps its edible pixels, so bites and oil can cut the
-// middle of any stroke without leaving invisible targets behind.
-const foodCanvas = document.createElement("canvas");
-const foodInk = foodCanvas.getContext("2d", { willReadFrequently: true });
-const tileWidth = 24;
-const foodTiles = new Map();
-const dirtyFoodTiles = new Map();
 const foodBrush = { texture: "alphabet", width: 24, pixelSize: 8, pixelColor: "#171717", pencilWidth: 3, pencilLightness: 13, metalTint: "#ffffff", markerColor: "#a05bc1", reflectivity: 100, surfaceRise: 50, colors: ["#dc33ff", "#1745ff", "#00e5c3", "#ffe634", "#ff513b"] };
 
-function markFoodTiles(left, top, right, bottom) {
-  for (
-    let y = Math.max(0, Math.floor(top / tileWidth)) * tileWidth;
-    y < Math.min(bottom, foodCanvas.height);
-    y += tileWidth
-  ) {
+function createFoodTile(tx, ty) {
+  // The halo supplies neighboring pixels for the metal reflection at tile edges.
+  const pad = 96, size = worldTileSize + 2 * pad, ox = tx-pad, oy = ty-pad;
+  const foodCanvas = document.createElement("canvas");
+  const foodInk = foodCanvas.getContext("2d", { willReadFrequently: true });
+  foodCanvas.width = foodCanvas.height = size;
+  const { markerInk, markerLayer, paintMarker, clearMarkerPath } = createMarkerLayer(size, markFoodTiles);
+  let metal;
+  const tileWidth = 24;
+  const foodTiles = new Map();
+  const dirtyFoodTiles = new Map();
+
+
+  function markFoodTiles(left, top, right, bottom) {
     for (
-      let x = Math.max(0, Math.floor(left / tileWidth)) * tileWidth;
-      x < Math.min(right, foodCanvas.width);
-      x += tileWidth
+      let y = Math.max(0, Math.floor(top / tileWidth)) * tileWidth;
+      y < Math.min(bottom, foodCanvas.height);
+      y += tileWidth
     ) {
-      dirtyFoodTiles.set(x + "," + y, { x, y });
-    }
-  }
-}
-function syncFoodTiles() {
-  for (const [key, { x, y }] of dirtyFoodTiles) {
-    const pixels = foodInk.getImageData(x, y, tileWidth, tileWidth).data;
-    const metal = metalUsed ? metalInk.getImageData(x,y,tileWidth,tileWidth).data : null;
-    const marker = markerUsed ? markerInk.getImageData(x, y, tileWidth, tileWidth).data : null;
-    const edible = [];
-    for (let i = 0; i < pixels.length / 4; i++)
-      if (pixels[i * 4 + 3] > 0 || metal?.[i*4+3] > 0 || marker?.[i*4+3] > 0) edible.push(i);
-    if (edible.length) foodTiles.set(key, { x, y, edible });
-    else foodTiles.delete(key);
-  }
-  dirtyFoodTiles.clear();
-}
-function resizeFood(w, h) {
-  const old = document.createElement("canvas");
-  old.width = foodCanvas.width;
-  old.height = foodCanvas.height;
-  const painted = foodTiles.size || dirtyFoodTiles.size;
-  if (painted) old.getContext("2d").drawImage(foodCanvas, 0, 0);
-  resizeMetal(w,h);
-  resizeMarker(w,h);
-  foodCanvas.width = w;
-  foodCanvas.height = h;
-  foodTiles.clear();
-  dirtyFoodTiles.clear();
-  if (painted) {
-    foodInk.drawImage(old, 0, 0);
-    markFoodTiles(0, 0, old.width, old.height);
-  }
-}
-function flatMark(ax, ay, x, y, r, color) {
-  cutMetal(ax,ay,x,y,r);
-  const path = new Path2D();
-  const dot = ax === x && ay === y;
-  if (dot) path.arc(x, y, r, 0, Math.PI * 2);
-  else {
-    path.moveTo(ax, ay);
-    path.lineTo(x, y);
-  }
-  foodInk.save();
-  foodInk.globalCompositeOperation = color ? "source-over" : "destination-out";
-  foodInk.fillStyle = foodInk.strokeStyle = color || "black";
-  foodInk.lineWidth = 2 * r;
-  foodInk.lineCap = "round";
-  if (dot) foodInk.fill(path);
-  else foodInk.stroke(path);
-  foodInk.restore();
-  clearMarkerPath(path, dot ? 0 : 2 * r);
-  markFoodTiles(
-    Math.min(x, ax) - r - 1,
-    Math.min(y, ay) - r - 1,
-    Math.max(x, ax) + r + 1,
-    Math.max(y, ay) + r + 1,
-  );
-}
-// Each short section blends from edge to edge. Turning the normal gradually
-// keeps the color bands continuous as the pointer rounds a corner.
-function paintRibbon(stroke, x, y) {
-  const dx = x - stroke.x, dy = y - stroke.y;
-  const length = Math.hypot(dx, dy), radius = stroke.width / 2;
-  const heading = length ? Math.atan2(dy, dx) : Math.PI / 2;
-  const previous = stroke.heading ?? heading;
-  const turn = Math.atan2(Math.sin(heading - previous), Math.cos(heading - previous));
-  const blendLength = Math.min(length, radius * Math.abs(turn));
-  const sections = Math.max(1, Math.ceil(Math.abs(turn) / .09));
-  function section(ax, ay, bx, by, angle) {
-    const nx = Math.sin(angle) * radius, ny = -Math.cos(angle) * radius;
-    const grad = foodInk.createLinearGradient(bx - nx, by - ny, bx + nx, by + ny);
-    stroke.colors.forEach((color,i) => grad.addColorStop(.05 + .9*i/(stroke.colors.length-1),color));
-    flatMark(ax,ay,bx,by,radius,grad);
-  }
-  let ax = stroke.x, ay = stroke.y;
-  if(length && blendLength > 0){
-    for(let i=1;i<=sections;i++){
-      const t=i/sections, f=t*blendLength/length;
-      const bx=stroke.x+dx*f, by=stroke.y+dy*f;
-      section(ax,ay,bx,by,previous+turn*t);
-      ax=bx;ay=by;
-    }
-  }
-  if(!length || ax!==x || ay!==y) section(ax,ay,x,y,heading);
-  if(length) stroke.heading=heading;
-}
-// Each step fills one whole grid cell. Interpolate between pointer samples
-// so a quick drag has the same connected staircase as a slow one.
-function paintPixel(stroke, x, y) {
-  const size = stroke.pixelSize;
-  const column = Math.floor(clamp(x, 0, W - 1) / size);
-  const row = Math.floor(clamp(y, 0, H - 1) / size);
-  const previous = stroke.pixelCell;
-  const startColumn = previous?.column ?? column;
-  const startRow = previous?.row ?? row;
-  const dx = column - startColumn, dy = row - startRow;
-  const steps = Math.max(Math.abs(dx), Math.abs(dy));
-  markerInk.fillStyle = stroke.pixelColor;
-  for (let i = previous ? 1 : 0; i <= steps; i++) {
-    const t = steps ? i / steps : 0;
-    const left = Math.round(startColumn + dx * t) * size;
-    const top = Math.round(startRow + dy * t) * size;
-    markerInk.fillRect(left, top, size, size);
-    markFoodTiles(left, top, left + size, top + size);
-  }
-  stroke.pixelCell = { column, row };
-  markerUsed = true;
-}
-function nearestFlatFood(x, y, maxDistance) {
-  syncFoodTiles();
-  let best = maxDistance * maxDistance,
-    target = null;
-  for (const tile of foodTiles.values()) {
-    const dx = x - clamp(x, tile.x, tile.x + tileWidth),
-      dy = y - clamp(y, tile.y, tile.y + tileWidth);
-    if (dx * dx + dy * dy >= best) continue;
-    for (const i of tile.edible) {
-      const px = tile.x + (i % tileWidth) + 0.5,
-        py = tile.y + Math.floor(i / tileWidth) + 0.5;
-      const d = (px - x) ** 2 + (py - y) ** 2;
-      if (d < best) {
-        best = d;
-        target = { x: px, y: py, flat: true };
+      for (
+        let x = Math.max(0, Math.floor(left / tileWidth)) * tileWidth;
+        x < Math.min(right, foodCanvas.width);
+        x += tileWidth
+      ) {
+        dirtyFoodTiles.set(x + "," + y, { x, y });
       }
     }
   }
-  return target;
+  function syncFoodTiles() {
+    for (const [key, { x, y }] of dirtyFoodTiles) {
+      const pixels = foodInk.getImageData(x, y, tileWidth, tileWidth).data;
+      const metalPixels = metal ? metal.metalInk.getImageData(x,y,tileWidth,tileWidth).data : null;
+      const marker = markerInk.getImageData(x, y, tileWidth, tileWidth).data;
+      const edible = [];
+      for (let i = 0; i < pixels.length / 4; i++)
+        if (pixels[i * 4 + 3] > 0 || metalPixels?.[i*4+3] > 0 || marker?.[i*4+3] > 0) edible.push(i);
+      if (edible.length) foodTiles.set(key, { x, y, edible });
+      else foodTiles.delete(key);
+    }
+    dirtyFoodTiles.clear();
+  }
+  function flatMark(ax, ay, x, y, r, color) {
+    metal?.cutMetal(ax,ay,x,y,r);
+    const path = new Path2D();
+    const dot = ax === x && ay === y;
+    if (dot) path.arc(x, y, r, 0, Math.PI * 2);
+    else {
+      path.moveTo(ax, ay);
+      path.lineTo(x, y);
+    }
+    foodInk.save();
+    foodInk.globalCompositeOperation = color ? "source-over" : "destination-out";
+    foodInk.fillStyle = foodInk.strokeStyle = color || "black";
+    foodInk.lineWidth = 2 * r;
+    foodInk.lineCap = "round";
+    if (dot) foodInk.fill(path);
+    else foodInk.stroke(path);
+    foodInk.restore();
+    clearMarkerPath(path, dot ? 0 : 2 * r);
+    markFoodTiles(
+      Math.min(x, ax) - r - 1,
+      Math.min(y, ay) - r - 1,
+      Math.max(x, ax) + r + 1,
+      Math.max(y, ay) + r + 1,
+    );
+  }
+  // Each short section blends from edge to edge. Turning the normal gradually
+  // keeps the color bands continuous as the pointer rounds a corner.
+  function paintRibbon(stroke, x, y) {
+    const dx = x - stroke.x, dy = y - stroke.y;
+    const length = Math.hypot(dx, dy), radius = stroke.width / 2;
+    const heading = length ? Math.atan2(dy, dx) : Math.PI / 2;
+    const previous = stroke.heading ?? heading;
+    const turn = Math.atan2(Math.sin(heading - previous), Math.cos(heading - previous));
+    const blendLength = Math.min(length, radius * Math.abs(turn));
+    const sections = Math.max(1, Math.ceil(Math.abs(turn) / .09));
+    function section(ax, ay, bx, by, angle) {
+      const nx = Math.sin(angle) * radius, ny = -Math.cos(angle) * radius;
+      const grad = foodInk.createLinearGradient(bx - nx, by - ny, bx + nx, by + ny);
+      stroke.colors.forEach((color,i) => grad.addColorStop(.05 + .9*i/(stroke.colors.length-1),color));
+      flatMark(ax,ay,bx,by,radius,grad);
+    }
+    let ax = stroke.x, ay = stroke.y;
+    if(length && blendLength > 0){
+      for(let i=1;i<=sections;i++){
+        const t=i/sections, f=t*blendLength/length;
+        const bx=stroke.x+dx*f, by=stroke.y+dy*f;
+        section(ax,ay,bx,by,previous+turn*t);
+        ax=bx;ay=by;
+      }
+    }
+    if(!length || ax!==x || ay!==y) section(ax,ay,x,y,heading);
+    if(length) stroke.heading=heading;
+  }
+  // Each step fills one whole grid cell. Interpolate between pointer samples
+  // so a quick drag has the same connected staircase as a slow one.
+  function paintPixel(stroke, x, y) {
+    const size = stroke.pixelSize;
+    const column = Math.floor((x + ox) / size);
+    const row = Math.floor((y + oy) / size);
+    const previous = stroke.pixelCell;
+    const startColumn = previous?.column ?? Math.floor((stroke.x + ox) / size);
+    const startRow = previous?.row ?? Math.floor((stroke.y + oy) / size);
+    const dx = column - startColumn, dy = row - startRow;
+    const steps = Math.max(Math.abs(dx), Math.abs(dy));
+    markerInk.fillStyle = stroke.pixelColor;
+    for (let i = previous ? 1 : 0; i <= steps; i++) {
+      const t = steps ? i / steps : 0;
+      const left = Math.round(startColumn + dx * t) * size - ox;
+      const top = Math.round(startRow + dy * t) * size - oy;
+      markerInk.fillRect(left, top, size, size);
+      markFoodTiles(left, top, left + size, top + size);
+    }
+    stroke.pixelCell = { column, row };
+  }
+  function nearestFlatFood(x, y, maxDistance) {
+    syncFoodTiles();
+    let best = maxDistance * maxDistance,
+      target = null;
+    for (const tile of foodTiles.values()) {
+      const dx = x - clamp(x, tile.x, tile.x + tileWidth),
+        dy = y - clamp(y, tile.y, tile.y + tileWidth);
+      if (dx * dx + dy * dy >= best) continue;
+      for (const i of tile.edible) {
+        const px = tile.x + (i % tileWidth) + 0.5,
+          py = tile.y + Math.floor(i / tileWidth) + 0.5;
+        if (px < pad || py < pad || px >= size-pad || py >= size-pad) continue;
+        const d = (px - x) ** 2 + (py - y) ** 2;
+        if (d < best) {
+          best = d;
+          target = { x: px, y: py, flat: true };
+        }
+      }
+    }
+    return target;
+  }
+
+  return {
+    x: tx, y: ty,
+    paint(stroke, x, y) {
+      const local = {...stroke, x:stroke.x-ox, y:stroke.y-oy};
+      x -= ox; y -= oy;
+      if (local.texture === "metal") {
+        metal ??= createMetalLayer(size, clearMarkerPath, markFoodTiles);
+        metal.paintMetal(local,x,y);
+      } else if (local.texture === "marker") paintMarker(local,x,y);
+      else if (local.texture === "pixel") paintPixel(local,x,y);
+      else if (local.texture === "pencil") paintPencil(local,x,y,markerInk,markFoodTiles);
+      else paintRibbon(local,x,y);
+      return local;
+    },
+    erase(ax,ay,x,y,r) { flatMark(ax-ox,ay-oy,x-ox,y-oy,r,null); },
+    nearest(x,y,limit) {
+      const p = nearestFlatFood(x-ox,y-oy,limit);
+      return p && {...p, x:p.x+ox, y:p.y+oy};
+    },
+    draw(c) {
+      const draw = layer => c.drawImage(layer,pad,pad,worldTileSize,worldTileSize,tx,ty,worldTileSize,worldTileSize);
+      draw(foodCanvas);
+      if (metal) {metal.flushChrome(); draw(metal.metalSurface);}
+      draw(markerLayer);
+    },
+  };
 }
+
+const foodPages = new Map();
+function nearestFlatFood(x,y,limit) {
+  let best = null;
+  for (const tile of foodPages.values()) {
+    if (Math.hypot(x-clamp(x,tile.x,tile.x+worldTileSize), y-clamp(y,tile.y,tile.y+worldTileSize)) >= limit) continue;
+    const p = tile.nearest(x,y,limit);
+    if (p) {best=p; limit=Math.hypot(p.x-x,p.y-y);}
+  }
+  return best;
+}
+function eraseFood(ax,ay,x,y,r) {
+  visitTiles(foodPages,ax,ay,x,y,r+96,null,tile=>tile.erase(ax,ay,x,y,r));
+}
+function paintFoodSection(stroke,x,y) {
+  const pad = Math.max(stroke.width,stroke.pencilWidth,stroke.pixelSize)+96;
+  let next;
+  visitTiles(foodPages,stroke.x,stroke.y,x,y,pad,createFoodTile,tile=>{
+    const sample = {...stroke, pencil:stroke.pencil && {...stroke.pencil}};
+    next = tile.paint(sample,x,y);
+  });
+  for(const key of ["distance","heading","pencil","pixelCell","markerRGB"]) stroke[key]=next[key];
+}
+
 function setupFoodPanel(el) {
   const flat = el.querySelector("#flatControls"),
     wheel = el.querySelector(".food-wheel");

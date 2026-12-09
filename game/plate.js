@@ -3,9 +3,7 @@ const $ = (id) => document.getElementById(id);
 const scene = $("scene"),
   screenCtx = scene.getContext("2d"),
   trailLayer = $("trailLayer"),
-  trailCtx = trailLayer.getContext("2d"),
-  trail = document.createElement("canvas"),
-  ink = trail.getContext("2d");
+  trailCtx = trailLayer.getContext("2d");
 const state = {
   bugs: [],
   food: [],
@@ -26,8 +24,6 @@ let W = 0,
   last = 0,
   timer = 0,
   nextId = 1;
-const plateArt = new Image();
-plateArt.src = "assets/cb2f3.svg";
 function notify(text, ms = 2000) {
   clearTimeout(timer);
   $("message").textContent = text;
@@ -41,37 +37,14 @@ function resizeGame() {
     h = innerHeight,
     d = Math.min(devicePixelRatio || 1, 2);
   if (w === W && h === H && d === DPR) return;
-  const old = document.createElement("canvas");
-  old.width = trail.width;
-  old.height = trail.height;
-  old.getContext("2d").drawImage(trail, 0, 0);
-  const was = DPR;
-  resizeFood(w,h);
   W = w;
   H = h;
   DPR = d;
-  for (const cv of [scene, trailLayer, trail]) {
+  for (const cv of [scene, trailLayer]) {
     cv.width = Math.round(w * d);
     cv.height = Math.round(h * d);
   }
-  ink.setTransform(d, 0, 0, d, 0, 0);
-  ink.drawImage(old, 0, 0, old.width / was, old.height / was);
-  for (const b of state.bugs) {
-    b.prev = null;
-    contain(b);
-  }
-  for (const f of state.food) {
-    f.x = clamp(f.x, 10, w - 10);
-    f.y = clamp(f.y, 10, h - 10);
-  }
   document.querySelectorAll(".window:not([hidden])").forEach(fitWindow);
-}
-function inOval(x, y) {
-  return (
-    (((x / W) * 1440 - 726.5) / 675.5) ** 2 +
-      (((y / H) * 1024 - 512.491) / 476.13) ** 2 <=
-    1
-  );
 }
 function randomColor() {
   const h = Math.random() * 6;
@@ -120,7 +93,6 @@ function assignPreference(varieties = []) {
   return choices[Math.floor(Math.random() * choices.length)][0];
 }
 function spawn(x, y, starter = false) {
-  if (!inOval(x, y)) return null;
   const v = state.tank[Math.floor(Math.random() * state.tank.length)];
   const b = Object.assign(
     specimen(v?.shape, v?.w, v?.h, randomColor()),
@@ -144,7 +116,6 @@ function spawn(x, y, starter = false) {
     },
   );
   if (!state.food.length && !nearestFlatFood(x, y, Infinity)) updateIdle(b, true, 0);
-  contain(b);
   if (oilSegments.some(s => {
     const p = closestPoint(b.x,b.y,s.ax,s.ay,s.x,s.y);
     return Math.hypot(b.x-p.x,b.y-p.y) < s.r + Math.max(b.w,b.h)*b.scale/2;
@@ -152,61 +123,6 @@ function spawn(x, y, starter = false) {
   state.bugs.push(b);
   paintTrail(b);
   return b;
-}
-// Use the animated silhouette for wall contact, including long rectangular bodies.
-const boundsCanvas = document.createElement("canvas");
-boundsCanvas.width = boundsCanvas.height = 96;
-const boundsCtx = boundsCanvas.getContext("2d", { willReadFrequently: true });
-function wallLimits(b, a, scale) {
-  const tile = spriteTile(b);
-  if (b.boundsKey !== b.tileKey) {
-    boundsCtx.clearRect(0, 0, 96, 96);
-    boundsCtx.drawImage(tile, 0, 0, 96, 96);
-    const pixels = boundsCtx.getImageData(0, 0, 96, 96).data;
-    b.outline = [];
-    for (let y = 0; y < 96; y++) {
-      let first = -1,
-        last = -1;
-      for (let x = 0; x < 96; x++)
-        if (pixels[(y * 96 + x) * 4 + 3] > 2) {
-          if (first < 0) first = x;
-          last = x;
-        }
-      if (first >= 0)
-        for (const x of [first, last])
-          b.outline.push([
-            ((x + 0.5) * tileSize) / 96 - center,
-            ((y + 0.5) * tileSize) / 96 - center,
-          ]);
-    }
-    b.boundsKey = b.tileKey;
-  }
-  const cos = Math.cos(a) * scale,
-    sin = Math.sin(a) * scale;
-  let left = 0,
-    right = 0,
-    top = 0,
-    bottom = 0;
-  for (const [x, y] of b.outline) {
-    const dx = x * cos - y * sin,
-      dy = x * sin + y * cos;
-    left = Math.min(left, dx);
-    right = Math.max(right, dx);
-    top = Math.min(top, dy);
-    bottom = Math.max(bottom, dy);
-  }
-  const margin = 10 + (tileSize / 96) * scale * 0.71;
-  return {
-    left: Math.min(W / 2, margin - left),
-    right: Math.max(W / 2, W - margin - right),
-    top: Math.min(H / 2, margin - top),
-    bottom: Math.max(H / 2, H - margin - bottom),
-  };
-}
-function contain(b) {
-  const wall = wallLimits(b, b.dir + Math.PI / 2, b.scale);
-  b.x = clamp(b.x, wall.left, wall.right);
-  b.y = clamp(b.y, wall.top, wall.bottom);
 }
 function pose(b) {
   const p = wholePose(b),
@@ -220,11 +136,9 @@ function pose(b) {
   const x = b.x + motionScale * (p.x * Math.cos(a) - p.y * Math.sin(a));
   const y = b.y + motionScale * (p.x * Math.sin(a) + p.y * Math.cos(a));
   const s = (b.scale * p.size) / 100,
-    angle = a + (p.angle * Math.PI) / 180,
-    wall = wallLimits(b, angle, s);
+    angle = a + (p.angle * Math.PI) / 180;
   return {
-    x: clamp(x, wall.left, wall.right),
-    y: clamp(y, wall.top, wall.bottom),
+    x, y,
     a: angle,
     s,
     alpha: p.opacity / 100,
@@ -249,21 +163,23 @@ function paintTrail(b) {
         1.25,
     ),
   );
-  ink.fillStyle = b.color;
-  for (let i = 1; i <= count; i++) {
-    const f = i / count;
-    ink.save();
-    ink.translate(old.x + (p.x - old.x) * f, old.y + (p.y - old.y) * f);
-    ink.rotate(old.a + da * f);
-    const s = old.s + (p.s - old.s) * f;
-    ink.scale(s, s);
-    bodyPath(ink, b.shape, b.w, b.h);
-    ink.fill();
-    ink.restore();
-  }
+  const radius = Math.hypot(b.w,b.h)*Math.max(old.s,p.s)/2 + 1;
+  visitTiles(trailPages,old.x,old.y,p.x,p.y,radius,createTrailTile,({ink})=>{
+    ink.fillStyle = b.color;
+    for (let i = 1; i <= count; i++) {
+      const f = i / count;
+      ink.save();
+      ink.translate(old.x + (p.x - old.x) * f, old.y + (p.y - old.y) * f);
+      ink.rotate(old.a + da * f);
+      const s = old.s + (p.s - old.s) * f;
+      ink.scale(s, s);
+      bodyPath(ink, b.shape, b.w, b.h);
+      ink.fill();
+      ink.restore();
+    }
+  });
   if (oilSegments.length) {
     // Protect fresh oil only where this frame deposited ink.
-    const radius = Math.hypot(b.w,b.h)*Math.max(old.s,p.s)/2 + 1;
     for (const segment of oilSegments) {
       if (segment.left <= Math.max(old.x,p.x)+radius && segment.right >= Math.min(old.x,p.x)-radius &&
           segment.top <= Math.max(old.y,p.y)+radius && segment.bottom >= Math.min(old.y,p.y)-radius) paintOil(segment);
@@ -300,7 +216,7 @@ function updateHold(time) {
   if (!h) return;
   const elapsed = (time - h.start) / 1000;
   if (!h.dragging && !h.hits && elapsed * 1000 > h.selectMs && elapsed <= h.next &&
-      Math.hypot(h.x - h.startX, h.y - h.startY) >= 4) {
+      Math.hypot(h.x - h.startX, h.y - h.startY) * camera.zoom >= 4) {
     h.dragging = true;
     h.b.prev = null;
     act(h.b, "nudge");
@@ -330,7 +246,6 @@ function releaseHold(time, cancel = false) {
     }
     h.b.prev = null;
     if (h.b.action === "nudge") act(h.b, "default");
-    contain(h.b);
     $("desktop").classList.remove("carrying");
   } else if (!cancel && !h.hits && time - h.start <= h.selectMs) {
     state.selected = h.b;
@@ -380,21 +295,19 @@ function advance(b, dt) {
   if(flat){nearest=flat;pursuitSpeed=1;}
   updateIdle(b, !nearest && b.action === "default", dt);
   let goal = b.dir;
-  const wall = wallLimits(b, b.dir + Math.PI / 2, b.scale);
+  const offscreen = b.x < camera.x || b.x > camera.x+W/camera.zoom ||
+    b.y < camera.y || b.y > camera.y+H/camera.zoom;
+  if (offscreen && !nearest) return;
   const chasing = nearest && b.action !== "eat";
-  if (chasing) {
+  if (chasing && !offscreen) {
     goal = Math.atan2(nearest.y - b.y, nearest.x - b.x);
-    const reachableDistance = Math.hypot(
-      clamp(nearest.x, wall.left, wall.right) - b.x,
-      clamp(nearest.y, wall.top, wall.bottom) - b.y,
-    );
     if (
-      (nearest.flat ? Math.hypot(nearest.x-b.x, nearest.y-b.y) : reachableDistance) < Math.max(nearest.flat ? 1 : 12, b.w * b.scale * 0.48) &&
+      Math.hypot(nearest.x-b.x, nearest.y-b.y) < Math.max(nearest.flat ? 1 : 12, b.w * b.scale * 0.48) &&
       b.action === "default"
     ) {
       if(nearest.flat){
         const radius=clamp(b.w*b.scale*.25,5,28);
-        flatMark(nearest.x,nearest.y,nearest.x,nearest.y,radius,null);
+        eraseFood(nearest.x,nearest.y,nearest.x,nearest.y,radius);
       }else state.food.splice(state.food.indexOf(nearest), 1);
       let dx = 0, dy = 0;
       for (const other of state.bugs) {
@@ -408,40 +321,23 @@ function advance(b, dt) {
     }
   }
   if (b.action === "eat") goal = b.exitHeading;
-  const reach = nearest ? 10 : Math.min(22, Math.min(W, H) * 0.04);
-  let ax = Math.cos(goal),
-    ay = Math.sin(goal);
-  if (b.x < wall.left + reach)
-    ax += 2.4 * clamp((wall.left + reach - b.x) / reach, 0, 1);
-  if (b.x > wall.right - reach)
-    ax -= 2.4 * clamp((b.x - wall.right + reach) / reach, 0, 1);
-  if (b.y < wall.top + reach)
-    ay += 2.4 * clamp((wall.top + reach - b.y) / reach, 0, 1);
-  if (b.y > wall.bottom - reach)
-    ay -= 2.4 * clamp((b.y - wall.bottom + reach) / reach, 0, 1);
-  goal = Math.atan2(ay, ax);
+  if (offscreen && nearest) {
+    goal = Math.atan2(camera.y+H/(2*camera.zoom)-b.y,camera.x+W/(2*camera.zoom)-b.x);
+  }
   b.dir += clamp(angleDiff(goal, b.dir), -dt * 2.75, dt * 2.75);
   const distance =
     dt *
     b.speed *
     (chasing && b.action !== "eat" ? pursuitSpeed : nearest ? 1 : 0.05);
-  const x = clamp(b.x + Math.cos(b.dir) * distance, wall.left, wall.right);
-  const y = clamp(b.y + Math.sin(b.dir) * distance, wall.top, wall.bottom);
+  const x = b.x + Math.cos(b.dir) * distance;
+  const y = b.y + Math.sin(b.dir) * distance;
   const away = oilContact(b, x, y);
   if (away === null) { b.x = x; b.y = y; }
   else b.dir = away;
-  contain(b);
   paintTrail(b);
 }
 function drawFood(c) {
-  if(foodTiles.size || dirtyFoodTiles.size)c.drawImage(foodCanvas,0,0);
-  if(metalUsed){flushChrome();c.drawImage(metalSurface,0,0);}
-  if (markerUsed) {
-    c.save();
-    c.imageSmoothingEnabled = false;
-    c.drawImage(markerLayer, 0, 0);
-    c.restore();
-  }
+  for (const tile of foodPages.values()) if (visibleTile(tile)) tile.draw(c);
   c.fillStyle = "#0009FF";
   c.font = 'normal 21px "Times New Roman", Times, serif';
   c.textAlign = "center";
@@ -456,7 +352,8 @@ function drawTrails(c, photo) {
   c.save();
   c.setTransform(DPR, 0, 0, DPR, 0, 0);
   c.clearRect(0, 0, W, H);
-  c.drawImage(trail, 0, 0, W, H);
+  applyCamera(c);
+  for (const tile of trailPages.values()) if (visibleTile(tile)) c.drawImage(tile.canvas,tile.x,tile.y);
   for (const b of state.bugs) {
     if (photo && b.action === "dead") continue;
     const p = brushPose(b);
@@ -477,6 +374,7 @@ function drawScene(c, photo = false) {
   c.save();
   c.setTransform(DPR, 0, 0, DPR, 0, 0);
   if (!photo) c.clearRect(0, 0, W, H);
+  applyCamera(c);
   drawFood(c);
   for (const b of state.bugs) {
     if (photo && b.action === "dead") continue;
@@ -529,17 +427,10 @@ let foodStroke = null;
 function dropLetter(x, y) {
   state.food.push({x, y, letter: String.fromCharCode(65 + Math.floor(Math.random() * 26))});
 }
-function paintFoodSection(stroke, x, y) {
-  if (stroke.texture === "marker") paintMarker(stroke, x, y);
-  else if (stroke.texture === "pixel") paintPixel(stroke, x, y);
-  else if (stroke.texture === "pencil") paintPencil(stroke, x, y);
-  else if (stroke.texture === "metal") paintMetal(stroke, x, y);
-  else paintRibbon(stroke, x, y);
-}
 function extendFoodStroke(e) {
   const stroke = foodStroke;
   if (!stroke || stroke.id !== e.pointerId) return;
-  const x = clamp(e.clientX, 0, W), y = clamp(e.clientY, 0, H);
+  const {x,y} = worldPoint(e);
   if (stroke.texture !== "alphabet") {
     if (x !== stroke.x || y !== stroke.y) paintFoodSection(stroke, x, y);
     stroke.x = x;
@@ -562,9 +453,9 @@ document.addEventListener(
   (e) => {
     if (!state.ready || e.button !== 0 || !e.isPrimary) return;
     consumedPointer = null;
-    const b = hitBug(e.clientX, e.clientY);
-    const background = e.target === $("plate") || e.target === $("desktop");
-    if (!b && !background) return;
+    if (e.target !== $("plate") && e.target !== $("desktop")) return;
+    const {x,y} = worldPoint(e);
+    const b = hitBug(x,y);
     e.stopImmediatePropagation();
     e.preventDefault();
     consumedPointer = e.pointerId;
@@ -572,14 +463,14 @@ document.addEventListener(
     if (b) {
       if (b.action === "dead") return;
       const p = pose(b),
-        dx = p.x - e.clientX,
-        dy = p.y - e.clientY;
+        dx = p.x - x,
+        dy = p.y - y;
       state.hold = {
         b,
         id: e.pointerId,
         start: performance.now(),
-        startX: e.clientX, startY: e.clientY,
-        x: e.clientX, y: e.clientY,
+        startX: x, startY: y,
+        x, y,
         offsetX: dx, offsetY: dy, dragging: false,
         hits: 0,
         from: 0,
@@ -592,18 +483,17 @@ document.addEventListener(
       applyOil(e, true);
     } else if (state.foodMode) {
       const step = $("letterStep").valueAsNumber;
-      foodStroke = {...foodBrush, colors: foodBrush.colors.slice(), id: e.pointerId, x: e.clientX, y: e.clientY, step, remaining: step};
-      if (foodStroke.texture === "alphabet") dropLetter(e.clientX, e.clientY);
-      else paintFoodSection(foodStroke, e.clientX, e.clientY);
-    } else spawn(e.clientX, e.clientY);
+      foodStroke = {...foodBrush, colors: foodBrush.colors.slice(), id: e.pointerId, x, y, step, remaining: step};
+      if (foodStroke.texture === "alphabet") dropLetter(x, y);
+      else paintFoodSection(foodStroke, x, y);
+    } else spawn(x, y);
   },
   true,
 );
 function trackHold(e) {
   const h = state.hold;
   if (!h || e.pointerId !== h.id) return;
-  h.x = e.clientX;
-  h.y = e.clientY;
+  Object.assign(h,worldPoint(e));
   updateHold(performance.now());
 }
 document.addEventListener("pointermove", e => {
@@ -660,9 +550,7 @@ document.addEventListener("visibilitychange", () => {
   releaseHold(performance.now(), true);
 });
 function resetPlate() {
-  clearMetal();
-  clearMarker();
-  foodInk.clearRect(0,0,W,H);foodTiles.clear();dirtyFoodTiles.clear();
+  foodPages.clear();
   oilSegments = [];
   state.oilMode = false;
   $("oilMode").setAttribute("aria-pressed","false");
@@ -674,7 +562,7 @@ function resetPlate() {
   state.hold = null;
   state.foodMode = false;
   $("foodMode").setAttribute("aria-pressed", "false");
-  ink.clearRect(0, 0, W, H);
+  trailPages.clear();
   closeAllTools();
   resetDraft();
   drawScene(screenCtx);
@@ -691,7 +579,6 @@ async function photograph() {
   const c = out.getContext("2d");
   c.fillStyle = "#f1f1f1";
   c.fillRect(0, 0, out.width, out.height);
-  c.drawImage(plateArt, 0, 0, out.width, out.height);
   c.drawImage(layer, 0, 0);
   const blob = await new Promise((resolve) => out.toBlob(resolve, "image/png"));
   if (!blob) {
