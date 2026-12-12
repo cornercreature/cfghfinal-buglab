@@ -1,12 +1,12 @@
 "use strict";
 const windowNames = {
-  lab: "bug lab",
-  food: "food textures",
-  tuning: "tuning workbench",
-  diet: "spider diet",
-  tank: "bug tank",
-  color: "color picker",
-  help: "intern handbook",
+  lab: "Bug lab",
+  food: "Food textures",
+  tuning: "Tuning workbench",
+  diet: "Spider diet",
+  tank: "Bug tank",
+  color: "Color picker",
+  help: "Intern handbook",
   photo: "Download",
 };
 const icons = {
