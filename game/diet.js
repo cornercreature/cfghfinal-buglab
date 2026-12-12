@@ -52,10 +52,133 @@ function dietTarget(b) {
   return null;
 }
 
+function dietDropdown(name, id, choices, selected, commit) {
+  const field = document.createElement("span");
+  field.className = "diet-dropdown";
+  const input = document.createElement("input");
+  input.setAttribute("role", "combobox");
+  input.setAttribute("aria-label", name);
+  input.setAttribute("aria-autocomplete", "list");
+  input.setAttribute("aria-expanded", "false");
+  input.setAttribute("aria-controls", id);
+  input.autocomplete = "off";
+  input.spellcheck = false;
+  input.defaultValue = choices.find(([value]) => value === selected)[1];
+
+  const menu = document.createElement("div");
+  menu.id = id;
+  menu.className = "diet-options";
+  menu.popover = "manual";
+  menu.setAttribute("role", "listbox");
+  menu.setAttribute("aria-label", name);
+  field.append(input, menu);
+  let active;
+  function highlight(option) {
+    active?.classList.remove("highlight");
+    active = option;
+    if (active) {
+      active.classList.add("highlight");
+      input.setAttribute("aria-activedescendant", active.id);
+      menu.scrollTop += Math.min(0, active.offsetTop - menu.scrollTop) +
+        Math.max(0, active.offsetTop + active.offsetHeight - menu.scrollTop - menu.clientHeight);
+    } else {
+      input.removeAttribute("aria-activedescendant");
+    }
+  }
+  function open(query = "") {
+    menu.replaceChildren();
+    for (const [value, text] of choices) {
+      if (!text.toLowerCase().includes(query.trim().toLowerCase())) continue;
+      const option = document.createElement("div");
+      option.id = id + "-" + value;
+      option.dataset.value = value;
+      option.setAttribute("role", "option");
+      option.setAttribute("aria-selected", String(value === selected));
+      option.textContent = text;
+      menu.append(option);
+    }
+    if (!menu.childElementCount) menu.textContent = "No matches";
+    const box = input.getBoundingClientRect();
+    const below = window.innerHeight - box.bottom - 6;
+    const above = box.top - 6;
+    const up = below < 180 && above > below;
+    Object.assign(menu.style, {
+      left: Math.min(box.left, window.innerWidth - Math.max(80, box.width) - 4) + "px",
+      top: up ? "auto" : box.bottom + 4 + "px",
+      bottom: up ? window.innerHeight - box.top + 4 + "px" : "auto",
+      width: Math.max(80, box.width) + "px",
+      maxHeight: Math.min(220, up ? above : below) + "px"
+    });
+    menu.showPopover();
+    input.setAttribute("aria-expanded", "true");
+    highlight(query ? menu.firstElementChild : menu.querySelector('[aria-selected="true"]'));
+  }
+  function close() {
+    if (menu.matches(":popover-open")) menu.hidePopover();
+    input.setAttribute("aria-expanded", "false");
+    highlight(null);
+    input.value = input.defaultValue;
+  }
+  function choose(option) {
+    close();
+    if (option && option.dataset.value !== selected) commit(option.dataset.value);
+  }
+  input.onclick = () => {
+    if (!menu.matches(":popover-open")) {
+      input.select();
+      open();
+    }
+  };
+  input.onfocus = () => input.select();
+  input.oninput = () => open(input.value);
+  input.onblur = close;
+  input.onkeydown = event => {
+    const visible = menu.matches(":popover-open");
+    switch (event.key) {
+      case "ArrowDown":
+      case "ArrowUp":
+        if (!visible) open();
+        else if (event.key === "ArrowDown") highlight(active?.nextElementSibling ?? menu.firstElementChild);
+        else highlight(active?.previousElementSibling ?? menu.lastElementChild);
+        break;
+      case "Enter":
+        if (visible) choose(active);
+        else open();
+        break;
+      case "Escape":
+        if (!visible) return;
+        close();
+        break;
+      default: return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+  };
+  menu.onmousedown = event => event.preventDefault(); // Keep keyboard focus in the search field.
+  menu.onclick = event => {
+    if (event.target.matches('[role="option"]')) choose(event.target);
+  };
+  return field;
+}
+
+// A scrolled or resized panel moves the field away from its open menu.
+function dismissDietDropdown(event) {
+  const menu = document.querySelector(".diet-options:popover-open");
+  if (menu && !menu.contains(event.target)) menu.previousElementSibling.blur();
+}
+document.addEventListener("scroll", dismissDietDropdown, true);
+window.addEventListener("resize", () => document.querySelector(".diet-options:popover-open")?.previousElementSibling.blur());
+
 // Both inspectors edit through a setter so a live spider never shares its list with a variety.
 function showDietEditor(host, diet, change, lab) {
   host.replaceChildren();
-  if (!change) { host.textContent="Select a spider on the canvas to edit its diet."; return; }
+  if (!change) {
+    const hint = document.createElement("p");
+    hint.className = "diet-hint";
+    hint.textContent = "Select a spider on the canvas to edit its diet.";
+    host.append(hint);
+    return;
+  }
   const rules=Array.isArray(diet)?diet:[];
   const list=document.createElement("ol");
   host.append(list);
@@ -77,38 +200,57 @@ function showDietEditor(host, diet, change, lab) {
     row.ondragend=()=>{dragged=-1;};
     row.ondragover=e=>{if(dragged>=0)e.preventDefault();};
     row.ondrop=e=>{e.preventDefault();reorder(dragged,i);};
-    row.append((i+1)+". "+labelRule(rule)+" ");
-    button(row,"↑",()=>reorder(i,i-1),"Move "+labelRule(rule)+" up").disabled=i===0;
-    button(row,"↓",()=>reorder(i,i+1),"Move "+labelRule(rule)+" down").disabled=i===rules.length-1;
-    button(row,"×",()=>change(rules.filter((_,j)=>i!==j)),"Remove "+labelRule(rule)).disabled=!lab && rules.length===1;
+    row.append((i+1)+". ");
+    const other = rules.filter((_,index)=>index!==i);
+    const fields = document.createElement("div");
+    fields.className = "diet-fields";
+    row.append(fields);
+    function combobox(label, options, selected, update, disabled) {
+      const name = label+" at rank "+(i+1);
+      const id = (lab ? "birth" : "selected")+"-diet-"+i+"-"+label.replaceAll(" ","-");
+      const choices = options.filter(([value]) => !disabled(value));
+      fields.append(dietDropdown(name, id, choices, selected, value => {
+        const next = rules.slice();
+        next[i] = update(value);
+        change(next);
+        host.querySelector('[aria-label="'+name+'"]')?.focus({preventScroll:true});
+      }));
+    }
+    const kind = rule.length===1 ? "letter" : rule.includes("-") ? "range" : rule;
+    const kinds = ["vowels","consonants","letter","range",...Object.keys(paintNames)];
+    combobox("Food preference", kinds.map(key=>[key,
+      ({letter:"Single letter",range:"Letter range"})[key] ?? labelRule(key)]), kind, key=>{
+      if (key==="letter") return Array.from(alphabet).find(ch=>!other.includes(ch));
+      if (key==="range") return ["A-J","A-M","A-Z"].find(range=>!other.includes(range));
+      return key;
+    }, key=>other.includes(key));
+    const letters = Array.from(alphabet,ch=>[ch,ch]);
+    if (kind==="letter") {
+      combobox("Letter", letters, rule, ch=>ch, ch=>other.includes(ch));
+    } else if (kind==="range") {
+      combobox("First letter", letters, rule[0], ch=>ch+"-"+rule[2],
+        ch=>ch>=rule[2] || other.includes(ch+"-"+rule[2]));
+      fields.append("–");
+      combobox("Last letter", letters, rule[2], ch=>rule[0]+"-"+ch,
+        ch=>ch<=rule[0] || other.includes(rule[0]+"-"+ch));
+    }
+    const actions = document.createElement("div");
+    actions.className = "diet-row-actions";
+    row.append(actions);
+    button(actions,"↑",()=>reorder(i,i-1),"Move "+labelRule(rule)+" up").disabled=i===0;
+    button(actions,"↓",()=>reorder(i,i+1),"Move "+labelRule(rule)+" down").disabled=i===rules.length-1;
+    button(actions,"×",()=>change(rules.filter((_,j)=>i!==j)),"Remove "+labelRule(rule)).disabled=!lab && rules.length===1;
     list.append(row);
   });
-  const select=document.createElement("select");
-  select.setAttribute("aria-label","Food preference");
-  for(const key of ["vowels","consonants","letter","range",...Object.keys(paintNames)]) {
-    const opt=new Option(({letter:"Single letter",range:"Letter range"})[key]??labelRule(key),key);
-    opt.disabled=rules.includes(key);select.add(opt);
+  button(host,"Add",()=>{
+    const choice = ["vowels","consonants",...Object.keys(paintNames)].find(rule=>!rules.includes(rule));
+    change([...rules,choice]);
+    host.querySelectorAll("li")[rules.length]?.querySelector("input")?.focus();
+  }).disabled = rules.length>=3;
+  const random = button(host,"Randomize",()=>change(lab ? "random" : randomDiet()));
+  if (lab) {
+    random.title = "Generate a random diet at each birth";
+    random.setAttribute("aria-pressed",String(diet==="random"));
   }
-  select.selectedIndex=Array.from(select.options).findIndex(o=>!o.disabled);
-  host.append(select);
-  function letter(label,initial) {
-    const el=document.createElement("select");el.setAttribute("aria-label",label);
-    for(const ch of alphabet) el.add(new Option(ch,ch));
-    el.value=initial;host.append(el);return el;
-  }
-  const first=letter("First letter","A"),last=letter("Last letter","J");
-  function selectedRule() {
-    if(select.value==="range") return first.value+"-"+last.value;
-    return select.value==="letter"?first.value:select.value;
-  }
-  const add=button(host,"Add choice",()=>change([...rules,selectedRule()]));
-  function refresh() {
-    first.hidden=!["letter","range"].includes(select.value);
-    last.hidden=select.value!=="range";
-    add.disabled=rules.length>=3 || !validRule(selectedRule()) || rules.includes(selectedRule());
-  }
-  first.onchange=last.onchange=select.onchange=refresh;refresh();
-  const random=button(host,lab?"Random at birth":"Randomize diet",()=>change(lab?"random":randomDiet()));
-  if(lab) random.setAttribute("aria-pressed",String(diet==="random"));
-  if(diet==="random") list.textContent="Random at each birth";
+  if (diet==="random") list.textContent="Random at each birth";
 }

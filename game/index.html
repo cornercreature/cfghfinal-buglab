@@ -5,7 +5,8 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta name="theme-color" content="#919191" />
     <title>Draw with Spiders</title>
-    <link rel="stylesheet" href="plate.css?v=15" />
+    <link rel="icon" type="image/png" sizes="520x520" href="assets/buglab-favicon.png" />
+    <link rel="stylesheet" href="plate.css?v=36-panel" />
     <link rel="stylesheet" href="sliders.css?v=2" />
   </head>
   <body>
@@ -84,7 +85,7 @@
             <label>Reflectivity <output for="reflectivity">100%</output><input id="reflectivity" aria-label="Reflectivity" type="range" min="0" max="100" value="100"></label>
           </div>
           <div id="blendEditor">
-            <div class="blend-label">Blend colors <span>2–5</span></div>
+            <div class="blend-label"><strong>Blend colors</strong> 2–5</div>
             <div class="blend-controls"><div class="palette-swatches" role="group" aria-label="Blend colors"></div>
               <button id="removeStop" aria-label="Remove selected color">−</button><button id="addStop" aria-label="Add color">+</button></div>
             <div id="blendSample" aria-hidden="true"></div>
@@ -101,16 +102,15 @@
             class="specimen"
             aria-label="Live preview of the engineered spider"
           ></canvas>
-        </div>
-        <div class="lab-controls">
-          <fieldset class="shape-group">
-            <legend>base shape</legend>
+          <div class="shape-group" role="group" aria-label="Base shape">
             <button data-shape="ellipse" aria-label="Ellipse">
               <img src="assets/1d665.svg" alt="" /></button
             ><button data-shape="rectangle" aria-label="Rectangle">
               <i></i>
             </button>
-          </fieldset>
+          </div>
+        </div>
+        <div class="lab-controls">
           <div class="dimension">
             <label
               >Length<input
@@ -161,7 +161,7 @@
         <div class="target-label">selected target</div>
         <div class="color-display">
           <canvas class="specimen" aria-label="Selected spider"></canvas
-          ><span class="empty-target">Click a spider to select it.</span>
+          ><span class="empty-target"><span>Click a spider to select it.</span></span>
         </div>
         <div class="rgb"></div></div
     ></template>
@@ -208,11 +208,11 @@
         </dl>
       </div></template
     >
-    <script src="tuning.js?v=3" defer></script>
+    <script src="tuning.js?v=5" defer></script>
     <script src="assets/game-sprites.js?v=2" defer></script>
     <script src="sprite.js?v=4" defer></script>
     <script src="world.js?v=4" defer></script>
-    <script src="diet.js?v=3" defer></script>
+    <script src="diet.js?v=9" defer></script>
     <script src="marker.js?v=3" defer></script>
     <script src="pencil.js?v=3" defer></script>
     <script src="metal.js?v=8" defer></script>
@@ -220,7 +220,7 @@
     <script src="smudge.js" defer></script>
     <script src="oil.js?v=7" defer></script>
     <script src="plate.js?v=26" defer></script>
-    <script src="tools.js?v=16" defer></script>
+    <script src="tools.js?v=18" defer></script>
   </body>
 </html>
           <dt>Navigate the canvas</dt>

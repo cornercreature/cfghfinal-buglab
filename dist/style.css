@@ -256,8 +256,10 @@ output,
     "SFMono-Regular",
     monospace;
 }
-.preview {
+.preview, .block {
+  border: 0;
   border-top: 1px solid var(--line);
+  border-radius: 0;
 }
 .preview-header {
   margin-bottom: 13px;
@@ -304,10 +306,6 @@ input[type="checkbox"] {
 }
 .block {
   padding: 18px;
-  border-bottom: 1px solid var(--line);
-}
-.block:last-child {
-  border-bottom: 0;
 }
 .block h2 {
   margin: 0 0 12px;
@@ -533,3 +531,7 @@ button:disabled {
 .tabs button { padding-inline:4px; }
 .key-marks { position:relative; height:7px; margin:-5px 8px 3px; }
 .key-marks i { position:absolute; top:0; width:5px; height:5px; background:var(--accent); transform:translateX(-50%) rotate(45deg); }
+
+:is(.paper, aside, #spriteDialog) :is(button, .upload) { border-radius: 15%; }
+.stage { border-radius: 8%; overflow: visible; }
+.stage canvas { border-radius: inherit; }

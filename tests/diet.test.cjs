@@ -11,11 +11,29 @@ test("ranked birth diet, independent reordering and edible targets", () =>
     await lab.waitFor();
     assert.equal(await page.evaluate(() => state.bugs.length), 0);
     assert(await lab.locator('[data-cmd="spawn"]').isDisabled());
-    for (const rule of ["letter", "metal", "vowels"]) {
-      await lab.getByLabel("Food preference").selectOption(rule);
-      if (rule === "letter") await lab.getByLabel("First letter").selectOption("Z");
-      await lab.getByRole("button", {name: "Add choice"}).click();
+    for (const rule of ["Single letter", "Metal", "Vowels"]) {
+      await lab.getByRole("button", {name:"Add",exact:true}).click();
+      const field = lab.locator("li").last().getByRole("combobox",{name:/Food preference/});
+      await field.click();
+      await lab.getByRole("option",{name:rule,exact:true}).click();
+      if (rule === "Single letter") {
+        const letter = lab.getByLabel("Letter at rank 1",{exact:true}).first();
+        await letter.fill("z");
+        await letter.press("Enter");
+      }
     }
+    const second = lab.getByRole("combobox",{name:"Food preference at rank 2"});
+    await second.fill("arK");
+    assert.deepEqual(await lab.getByRole("option").allTextContents(), ["Marker"]);
+    await second.press("Enter");
+    await second.click();
+    assert.equal(await lab.getByRole("option",{name:"Vowels"}).count(), 0);
+    await second.fill("no match");
+    await second.press("Escape");
+    assert.equal(await second.inputValue(), "Marker");
+    await second.fill("met");
+    await second.press("Enter");
+    assert(await lab.getByRole("button",{name:"Add",exact:true}).isDisabled());
     await lab.locator('[data-cmd="add"]').click();
     await lab.locator('[data-cmd="spawn"]').click();
     const {x,y} = await page.evaluate(() => ({x:state.bugs[0].x,y:state.bugs[0].y}));

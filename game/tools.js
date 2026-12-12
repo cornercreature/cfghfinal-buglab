@@ -199,7 +199,9 @@ function createWindow(name) {
   bar.className = "titlebar";
   bar.innerHTML =
     '<div class="traffic"><button aria-label="Close window"></button><button aria-label="Minimize window"></button><button aria-label="Resize window"></button></div>';
-  bar.append(document.createTextNode(windowNames[name]));
+  const title = document.createElement("span");
+  title.textContent = windowNames[name];
+  bar.append(title);
   const content = document.createElement("div");
   content.className = "window-content";
   content.append($(name + "Content").content.cloneNode(true));

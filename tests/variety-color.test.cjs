@@ -9,7 +9,7 @@ test("variety color is inherited independently by each spider", () => runCheck(a
   const lab = page.locator('[data-name="lab"]');
   await lab.getByLabel("Hex color").fill("#3366CC");
   assert.equal(await lab.getByLabel("Default color").inputValue(), "#3366cc");
-  await lab.getByRole("button",{name:"Add choice"}).click();
+  await lab.getByRole("button",{name:"Add",exact:true}).click();
   await lab.locator('[data-cmd="add"]').click();
   await lab.locator('[data-cmd="spawn"]').click();
   const birth = () => page.evaluate(() => spawn(170,180,state.tank[1]).color);
