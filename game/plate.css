@@ -494,10 +494,28 @@ button:disabled {
 .diet-editor ol{flex-basis:100%;padding:0;margin:0;list-style:none}
 .diet-editor li{display:flex;align-items:center;gap:var(--field-gap);padding:var(--field-gap);border-bottom:1px solid #ddd;cursor:grab}
 .diet-fields, .diet-row-actions { display: flex; align-items: center; gap: var(--field-gap); flex-wrap: wrap; }
-.diet-fields { flex: 1 1 9em; min-width: 0; }
-.diet-dropdown { position: relative; width: 3.2em; max-width: 100%; }
-/* “Letter range” measures 5.395em in National Park. */
-.diet-dropdown:first-child { width: calc(5.395em + 10px); }
+.diet-editor ol { min-width: 0; }
+.diet-ranked-fields {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  flex: 1 1 max-content;
+  min-width: 0;
+  white-space: nowrap;
+}
+.diet-fields { min-width: 0; flex-wrap: nowrap; overflow-x: auto; }
+.diet-dropdown { position: relative; flex: none; }
+/* Reserve one full label plus the input's padding, border and arrow. */
+.diet-dropdown::before {
+  content: "W" / "";
+  display: block;
+  visibility: hidden;
+  white-space: nowrap;
+  padding: 4px 1.5em 4px 4px;
+  border: 1px solid transparent;
+}
+.diet-dropdown:first-child::before { content: "Letter range" / ""; }
+.diet-dropdown:first-child + .diet-dropdown { margin-inline-start: calc(20px - var(--field-gap)); }
 .diet-dropdown::after {
   content: "";
   position: absolute;
@@ -510,7 +528,7 @@ button:disabled {
   transform: translateY(-70%) rotate(45deg);
   pointer-events: none;
 }
-.diet-fields .diet-dropdown input { width: 100%; padding-inline-end: 1.5em; }
+.diet-fields .diet-dropdown input { position: absolute; inset: 0; width: 100%; height: 100%; padding-inline-end: 1.5em; }
 .diet-options {
   position: fixed;
   inset: auto;
@@ -518,6 +536,10 @@ button:disabled {
   padding: var(--field-gap);
   border: 1px solid #ccc;
   border-radius: 6px;
+  width: max-content;
+  max-width: calc(100vw - 8px);
+  white-space: nowrap;
+  scrollbar-gutter: stable;
   background: white;
   color: inherit;
   overflow-y: auto;

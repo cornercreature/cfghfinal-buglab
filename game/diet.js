@@ -103,13 +103,14 @@ function dietDropdown(name, id, choices, selected, commit) {
     const above = box.top - 6;
     const up = below < 180 && above > below;
     Object.assign(menu.style, {
-      left: Math.min(box.left, window.innerWidth - Math.max(80, box.width) - 4) + "px",
+      left: "0px",
       top: up ? "auto" : box.bottom + 4 + "px",
       bottom: up ? window.innerHeight - box.top + 4 + "px" : "auto",
-      width: Math.max(80, box.width) + "px",
+      minWidth: Math.max(80, box.width) + "px",
       maxHeight: Math.min(220, up ? above : below) + "px"
     });
     menu.showPopover();
+    menu.style.left = Math.max(4, Math.min(box.left, window.innerWidth - menu.offsetWidth - 4)) + "px";
     input.setAttribute("aria-expanded", "true");
     highlight(query ? menu.firstElementChild : menu.querySelector('[aria-selected="true"]'));
   }
@@ -200,11 +201,13 @@ function showDietEditor(host, diet, change, lab) {
     row.ondragend=()=>{dragged=-1;};
     row.ondragover=e=>{if(dragged>=0)e.preventDefault();};
     row.ondrop=e=>{e.preventDefault();reorder(dragged,i);};
-    row.append((i+1)+". ");
     const other = rules.filter((_,index)=>index!==i);
+    const rankedFields = document.createElement("div");
+    rankedFields.className = "diet-ranked-fields";
     const fields = document.createElement("div");
     fields.className = "diet-fields";
-    row.append(fields);
+    rankedFields.append((i+1)+".", fields);
+    row.append(rankedFields);
     function combobox(label, options, selected, update, disabled) {
       const name = label+" at rank "+(i+1);
       const id = (lab ? "birth" : "selected")+"-diet-"+i+"-"+label.replaceAll(" ","-");
