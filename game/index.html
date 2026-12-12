@@ -5,7 +5,8 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta name="theme-color" content="#919191" />
     <title>Draw with Spiders</title>
-    <link rel="stylesheet" href="plate.css?v=14" />
+    <link rel="stylesheet" href="plate.css?v=15" />
+    <link rel="stylesheet" href="sliders.css?v=2" />
   </head>
   <body>
     <main id="desktop" aria-label="Digi-spider research lab">
@@ -20,8 +21,10 @@
       </nav>
       <button id="oilMode" type="button" aria-label="Essential oil" title="Essential oil" aria-pressed="false"><img src="assets/oil.svg" alt=""></button>
       <div id="oilSettings">
+        <div class="window-content">
         <label>Eraser size <output for="oilSize">40 px</output><input id="oilSize" type="range" min="8" max="160" value="40"></label>
         <label>Fade time <output for="oilTime">5 s</output><input id="oilTime" type="range" min="1" max="30" value="5"></label>
+        </div>
       </div>
       <button
         id="foodMode"
@@ -98,11 +101,6 @@
             class="specimen"
             aria-label="Live preview of the engineered spider"
           ></canvas>
-          <div class="lab-modes">
-            <span title="Body shape mode"
-              ><img src="assets/f2f93.svg" alt="Shape mode"
-            /></span>
-          </div>
         </div>
         <div class="lab-controls">
           <fieldset class="shape-group">
@@ -222,7 +220,7 @@
     <script src="smudge.js" defer></script>
     <script src="oil.js?v=7" defer></script>
     <script src="plate.js?v=26" defer></script>
-    <script src="tools.js?v=15" defer></script>
+    <script src="tools.js?v=16" defer></script>
   </body>
 </html>
           <dt>Navigate the canvas</dt>

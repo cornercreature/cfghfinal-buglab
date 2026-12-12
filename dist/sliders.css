@@ -1,0 +1,31 @@
+/* Figma rail 4728 × 287, handle 362 × 466. Scale both from the rail width. */
+input[type="range"], .tune-rail {
+  aspect-ratio: 4728 / 466;
+  height: auto;
+  background: url("assets/slider-track.svg") center 52% / 100% 61.588% no-repeat;
+}
+input[type="range"] {
+  appearance: none;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  cursor: pointer;
+}
+input[type="range"]::-webkit-slider-thumb {
+  appearance: none;
+  width: 7.6565%;
+  aspect-ratio: 362 / 466;
+  border: 0;
+  background: url("assets/slider-thumb.svg?v=2") center / contain no-repeat;
+  pointer-events: auto;
+}
+input[type="range"]::-moz-range-track,
+input[type="range"]::-moz-range-progress { background: transparent; border: 0; }
+input[type="range"]::-moz-range-thumb {
+  width: 7.6565%;
+  height: 100%;
+  border: 0;
+  border-radius: 0;
+  background: url("assets/slider-thumb.svg?v=2") center / contain no-repeat;
+  pointer-events: auto;
+}

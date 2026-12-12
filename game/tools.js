@@ -200,7 +200,10 @@ function createWindow(name) {
   bar.innerHTML =
     '<div class="traffic"><button aria-label="Close window"></button><button aria-label="Minimize window"></button><button aria-label="Resize window"></button></div>';
   bar.append(document.createTextNode(windowNames[name]));
-  el.append(bar, $(name + "Content").content.cloneNode(true));
+  const content = document.createElement("div");
+  content.className = "window-content";
+  content.append($(name + "Content").content.cloneNode(true));
+  el.append(bar, content);
   $("windows").append(el);
   windows.set(name, el);
   const pos = {
