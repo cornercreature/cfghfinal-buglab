@@ -475,7 +475,7 @@ button:disabled {
 .food-editor label{display:block}.food-editor output{float:right;color:#666;font-variant-numeric:tabular-nums}
 .food-editor input[type=range]{width:100%;display:block;margin:0}
 .color-row{display:grid;grid-template-columns:110px 1fr;align-items:center;gap:var(--section-gap);margin-top:var(--section-gap)}
-.color-row input[type=color]{width:36px;vertical-align:middle;padding:1px;border:1px solid #bbb;background:white}
+.food-editor input[type=color] { vertical-align: middle; }
 .color-row label+label{margin-top:var(--section-gap)}
 .food-wheel{position:relative;aspect-ratio:1;border-radius:50%;touch-action:none;cursor:crosshair;background:linear-gradient(rgb(0 0 0 / var(--shade)),rgb(0 0 0 / var(--shade))),radial-gradient(circle closest-side,white,transparent),conic-gradient(red,yellow,lime,cyan,blue,magenta,red)}
 .food-wheel::after{content:"";position:absolute;left:var(--x);top:var(--y);width:8px;height:8px;border:2px solid white;box-shadow:0 0 0 1px #333;border-radius:50%;transform:translate(-50%,-50%)}
@@ -485,11 +485,16 @@ button:disabled {
 .palette-swatches{flex:1;flex-wrap:wrap}
 .blend-controls button{border:1px solid #bbb;border-radius:5px;background:#fff;width:27px;height:27px;padding:0}
 .food-swatch[aria-pressed=true]{outline:2px solid #444;outline-offset:1px}
+#desktop .palette-swatches .food-swatch {
+  width: 50px;
+  border: 1px solid #767676;
+  border-radius: 2px;
+  box-shadow: inset 0 0 0 2px #efefef;
+}
 #blendSample{height:12px;border-radius:4px;margin:var(--row-gap) 0 0}
 
 #markerFinish, #metalFinish { margin-top:var(--section-gap); }
 
-#pixelColor, #markerColor, #metalTint { vertical-align:middle; width:36px; padding:1px; border:1px solid #bbb; background:white; }
 #cameraTools{position:absolute;right:16px;top:16px;z-index:3;display:flex;background:white;border:1px solid #ddd;border-radius:9px;overflow:hidden}
 #cameraTools button{background:white;border:0;min-height:36px;padding:0 10px}
 .birth-diet {
@@ -501,6 +506,11 @@ button:disabled {
   margin-bottom: 10px;
 }
 .birth-diet > input { vertical-align: top; }
+.variety-color input[type=text],
+:is(.variety-color, .food-editor) input[type=color],
+.palette-swatches .food-swatch { block-size: calc(1lh + 6px); }
+:is(.variety-color, .food-editor) input[type=color] { padding: 1.5px 1px; }
+:is(.variety-color, .food-editor) input[type=color]::-webkit-color-swatch-wrapper { padding: 0; }
 .birth-diet .diet-editor ol:empty { display: none; }
 .workbench section {
   display: grid;
@@ -583,15 +593,36 @@ button:disabled {
   transform: translateX(-50%);
   display: flex;
   align-items: center;
-  gap: 6px;
-  max-width: 95%;
-  padding: 6px 10px;
-  background: white;
-  border: 1px solid #ccc;
-  border-radius: 8px;
+  gap: var(--row-gap);
+  width: max-content;
+  max-width: calc(100% - 16px);
+  padding: var(--field-gap) var(--field-gap) var(--field-gap) 1em;
+  background: #d1d1d1;
+  border: 0;
+  border-radius: 9999px;
 }
-#alphabetSequence { min-width: 0; }
+#sequenceForm label { font: var(--ui-caption); white-space: nowrap; }
+#alphabetSequence {
+  min-width: 0;
+  width: 18ch;
+  padding: calc(var(--field-gap) + 1px) .7em;
+  background: #f5f5f5;
+  border: 0;
+  border-radius: 9999px;
+}
+#sequenceForm button { padding: calc(var(--field-gap) + 1px) .7em; }
 #sequenceForm:not([hidden]) ~ #message { bottom: 60px; }
+@media (max-width: 460px) {
+  #sequenceForm:not([hidden]) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--field-gap);
+    padding: var(--row-gap);
+    border-radius: 22px;
+  }
+  #sequenceForm label { grid-column: 1 / -1; padding-inline: .7em; }
+  #sequenceForm:not([hidden]) ~ #message { bottom: 98px; }
+}
 
 .editor-dock {
   position: absolute;
