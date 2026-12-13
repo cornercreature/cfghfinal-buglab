@@ -1,12 +1,12 @@
 const {test} = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("node:path");
-const {runCheck} = require("./browser.cjs");
+const { runCheck, openPlateTools } = require("./browser.cjs");
 
 test("held food and oil tools sample the current zoom", () => runCheck(async (browser,url)=>{
   const page=await browser.newPage();
   await page.goto(url);
-  await page.waitForFunction(()=>state.ready);
+  await openPlateTools(page);
   await page.evaluate(()=>{
     closeAllTools();
     createWindow("food");
@@ -55,7 +55,7 @@ test("held food and oil tools sample the current zoom", () => runCheck(async (br
 test("direct file launch loads spider artwork and paints repeating alphabet strokes", () => runCheck(async (browser)=>{
   const page = await browser.newPage();
   await page.goto(require("node:url").pathToFileURL(path.resolve(__dirname, "../game/index.html")).href);
-  await page.waitForFunction(() => state.ready);
+  await openPlateTools(page);
   assert(await page.evaluate(() => [walkingSprite, idleSprite].every(sprite =>
     Object.values(sprite.images).every(image => image.complete && image.naturalWidth > 0))));
   await page.evaluate(() => closeAllTools());

@@ -52,6 +52,7 @@ function zoomAt(x,y,factor) {
   camera.x+=x*(1/old-1/camera.zoom);
   camera.y+=y*(1/old-1/camera.zoom);
   $("zoomValue").textContent=Math.round(camera.zoom*100)+"%";
+  if (camera.zoom !== old) tutorialAction("navigate");
 }
 function setupCamera() {
   const plate=$("plate");
@@ -89,6 +90,7 @@ function setupCamera() {
     if(drag?.id!==e.pointerId) return;
     camera.x+=(drag.x-e.clientX)/camera.zoom;
     camera.y+=(drag.y-e.clientY)/camera.zoom;
+    if (drag.x !== e.clientX || drag.y !== e.clientY) tutorialAction("navigate");
     drag.x=e.clientX;drag.y=e.clientY;
   });
   plate.addEventListener("lostpointercapture",()=>{drag=null;cursor();});

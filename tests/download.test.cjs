@@ -2,13 +2,13 @@ const {test} = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs/promises");
 const path = require("node:path");
-const {runCheck} = require("./browser.cjs");
+const { runCheck, openPlateTools } = require("./browser.cjs");
 
 test("downloaded PNGs show the spider or reveal its intact trail and food", () =>
   runCheck(async (browser,url) => {
     const page = await browser.newPage({viewport:{width:1280,height:800},deviceScaleFactor:2});
     await page.goto(url);
-    await page.waitForFunction(()=>state.ready);
+    await openPlateTools(page,"photo");
     const panel=page.getByRole("dialog",{name:"Download",exact:true});
     const toggle=panel.getByLabel("Show spiders in download");
     assert(await toggle.isChecked());

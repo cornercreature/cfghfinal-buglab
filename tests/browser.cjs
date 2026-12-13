@@ -40,4 +40,14 @@ async function runCheck(check, root = path.resolve(__dirname, "../dist")) {
     }
   }
 }
-module.exports = { runCheck };
+// Enter the regular plate workflow before testing a tool outside the guided tour.
+async function openPlateTools(page, ...names) {
+  await page.waitForFunction(() => state.ready);
+  const skip = page.getByRole("button", {name:"Skip tutorial"});
+  if (await skip.isVisible()) await skip.click();
+  for (const name of names) {
+    const tool = page.locator('[data-tool="' + name + '"]');
+    if (await tool.getAttribute("aria-pressed") !== "true") await tool.click();
+  }
+}
+module.exports = { runCheck, openPlateTools };

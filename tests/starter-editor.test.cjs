@@ -2,7 +2,7 @@ const {test} = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs/promises");
 const path = require("node:path");
-const {runCheck} = require("./browser.cjs");
+const { runCheck, openPlateTools } = require("./browser.cjs");
 
 test("exported starter set reopens in the editor and supplies game births", () =>
   runCheck(async (browser, url) => {
@@ -40,6 +40,7 @@ test("exported starter set reopens in the editor and supplies game births", () =
     const game = await browser.newPage();
     await game.route("**/starter-bugs.js", route => route.fulfill({body:file,contentType:"text/javascript"}));
     await game.goto(url);
+    await openPlateTools(game,"tank");
     await game.getByRole("button", {name:"Select Ink & Ivy",exact:true}).click();
     await game.mouse.click(620, 210);
     assert.deepEqual(await game.evaluate(() => {

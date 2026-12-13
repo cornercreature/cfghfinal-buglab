@@ -1,12 +1,13 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("node:path");
-const { runCheck } = require("./browser.cjs");
+const { runCheck, openPlateTools } = require("./browser.cjs");
 
 test("ranked birth diet, independent reordering and edible targets", () =>
   runCheck(async (browser, url) => {
     const page = await browser.newPage();
     await page.goto(url);
+    await openPlateTools(page,"lab","diet");
     const lab = page.locator('[data-name="lab"]');
     await lab.waitFor();
     assert.equal(await page.evaluate(() => state.bugs.length), 0);
@@ -63,6 +64,7 @@ test("six starter designs persist across reloads alongside six custom slots", ()
   runCheck(async (browser, url) => {
     const page = await browser.newPage();
     await page.goto(url);
+    await openPlateTools(page,"tank");
     const starters = page.locator(".starter-grid .tank-pick");
     await starters.first().waitFor();
     assert.equal(await starters.count(), 6);
@@ -74,6 +76,7 @@ test("six starter designs persist across reloads alongside six custom slots", ()
       saveTank();
     });
     await page.reload();
+    await openPlateTools(page,"tank");
     await starters.first().waitFor();
     assert.deepEqual(await page.evaluate(() => state.tank.filter(v => v.starter)), first);
     assert.equal(await page.locator(".custom-grid .tank-pick").count(), 6);

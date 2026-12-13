@@ -141,6 +141,9 @@ button:disabled {
   border-width: 2px;
 }
 #desktop #foodMode[aria-pressed="true"] { background-color: var(--button-highlight); }
+#foodMode.tutorial-highlight {
+  box-shadow: 0 0 0 4px #fff, 0 0 0 5px rgb(0 0 0 / 18%);
+}
 :is(.tool-group > button, #foodMode, #oilMode):is([aria-pressed="true"], :active) img {
   filter: brightness(0) invert(1);
 }
@@ -392,6 +395,8 @@ button:disabled {
   flex: 1;
 }
 .help-inner :is(p, dl) { margin: var(--row-gap) 0 0; }
+.help-inner > p:first-child { margin-top: 0; }
+.help-inner > button { margin-top: var(--row-gap); }
 .help-inner h2 {
   margin: 0;
 }
@@ -738,3 +743,24 @@ button:disabled {
 
 .tank-heading { font: var(--ui-heading); margin: 0 0 var(--row-gap); }
 .tank-grid + .tank-heading { margin-top: var(--section-gap); }
+
+#tutorial {
+  position: absolute;
+  z-index: 22;
+  width: min(290px, 54vw);
+  max-height: calc(100% - 20px);
+  overflow: auto;
+  padding: clamp(8px, 2vw, 15px);
+  border: 1px solid #ddd;
+  border-radius: 9px;
+  background: white;
+  box-shadow: 0 2px 8px #0002;
+  font: var(--ui-caption);
+}
+#tutorialProgress { color: #666; }
+#tutorialTitle { margin: 3px 0 var(--row-gap); font: var(--ui-heading); }
+#tutorial p { margin: var(--row-gap) 0; }
+#tutorialCopy { white-space: pre-line; }
+#tutorialTask { font-weight: 600; }
+.tutorial-actions { display: flex; flex-wrap: wrap; gap: 5px; }
+.tutorial-actions button { padding: 5px 10px; }

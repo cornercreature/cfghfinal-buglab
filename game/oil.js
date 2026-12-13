@@ -26,6 +26,7 @@ function applyOil(e, first = false) {
   oilStroke.clientX = e.clientX;
   oilStroke.clientY = e.clientY;
   paintOil(segment);
+  if (!first) tutorialAction("oil");
   eraseFood(ax,ay,x,y,r);
   state.food = state.food.filter(f => {
     const p = closestPoint(f.x, f.y, ax, ay, x, y);

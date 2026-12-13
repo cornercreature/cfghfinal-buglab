@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#919191" />
     <title>Draw with Spiders</title>
     <link rel="icon" type="image/png" sizes="520x520" href="assets/buglab-favicon.png" />
-    <link rel="stylesheet" href="plate.css?v=67-panel" />
+    <link rel="stylesheet" href="plate.css?v=71-panel" />
     <link rel="stylesheet" href="sliders.css?v=2" />
   </head>
   <body>
@@ -48,6 +48,17 @@
       </form>
       <div id="windows"></div>
       <canvas id="scene" aria-hidden="true"></canvas>
+      <aside id="tutorial" role="region" aria-labelledby="tutorialTitle" hidden>
+        <span id="tutorialProgress"></span>
+        <h2 id="tutorialTitle" tabindex="-1"></h2>
+        <p id="tutorialCopy"></p>
+        <p id="tutorialTask" role="status"></p>
+        <div class="tutorial-actions">
+          <button type="button" id="tutorialBack">Back</button>
+          <button type="button" id="tutorialNext" disabled>Next</button>
+          <button type="button" id="tutorialSkip">Skip tutorial</button>
+        </div>
+      </aside>
       <div id="message" role="status"></div>
     </main>
     <template id="tuningContent">
@@ -158,63 +169,25 @@
     ></template>
     <template id="helpContent"
       ><div class="help-inner">
-        <h2>The magic plate</h2>
-        <p>
-          You’re the new intern in a computer wizard’s lab. Your digi-spiders
-          are learning to eat words. For now, their trails make excellent
-          drawings.
-        </p>
-        <dl>
-          <dt>Spawn &amp; select</dt>
-          <dd>
-            Select a Bug Tank card, then click empty canvas to spawn that variety. Each click uses the same variety until you pick another.
-            Click a spider briefly to select it for the color picker.
-          </dd>
-          <dt>Pick up &amp; damage</dt>
-          <dd>
-            Hold until the ring turns amber, then drag before it fills. Release
-            to drop the spider and resume its trail. The timer starts on press and keeps running while you carry.
-            Drop before the ring fills to avoid damage. A carried spider leaves no trail.
-          </dd>
-          <dt>Recovery</dt>
-          <dd>
-            After 5 seconds without damage, a spider heals one stage. Previously injured spiders have a shorter pickup window.
-          </dd>
-          <dt>Essential oil</dt><dd>Use the droplet button and drag to erase trails down to the original surface. Spiders avoid each fresh section until its fade time runs out, then they can draw across it again.</dd>
-          <dt>Food</dt>
-          <dd>
-            Press F to scatter letters or paint food. Each spider pursues the closest food in its highest available diet rank. If nothing matches, it idles. Select a spider and open Diet to edit or reorder its choices.
-          </dd>
-          <dt>Lab &amp; tank</dt>
-          <dd>
-            Choose a body shape and its dimensions, then add the variety to your
-            tank. Choose one to three foods in order, or select Random at birth. Spawn directly from the lab to use that design. The tank has
-            six permanent starter bugs and six slots for your own varieties.
-          </dd>
-          <dt>Reset &amp; photograph</dt>
-          <dd>
-            The curved arrow wipes the desktop and keeps the tank. The download
-            window saves a PNG of the plate with spiders shown or hidden.
-          </dd>
-        </dl>
+        <p>Draw with spiders is a spider simulator drawing tool (they're the same) made by Nicole Sun for Coding Graphics and Interfaces with Harris Rosenblum at RISD</p>
+        <button type="button" data-follow-tutorial>follow tutorial</button>
       </div></template
     >
     <script src="tuning.js?v=7" defer></script>
     <script src="assets/game-sprites.js?v=2" defer></script>
     <script src="sprite.js?v=4" defer></script>
-    <script src="world.js?v=4" defer></script>
+    <script src="world.js?v=5" defer></script>
     <script src="diet.js?v=14" defer></script>
     <script src="marker.js?v=3" defer></script>
     <script src="pencil.js?v=3" defer></script>
     <script src="metal.js?v=8" defer></script>
-    <script src="food.js?v=18" defer></script>
+    <script src="food.js?v=19" defer></script>
     <script src="smudge.js" defer></script>
-    <script src="oil.js?v=7" defer></script>
+    <script src="oil.js?v=8" defer></script>
     <script src="starter-bugs.js" defer></script>
     <script src="variety.js?v=2" defer></script>
-    <script src="plate.js?v=33" defer></script>
-    <script src="tools.js?v=31" defer></script>
+    <script src="plate.js?v=35" defer></script>
+    <script src="tutorial.js?v=7" defer></script>
+    <script src="tools.js?v=33" defer></script>
   </body>
 </html>
-          <dt>Navigate the canvas</dt>
-          <dd>Scroll to zoom at the pointer. Hold Space and drag, middle-drag, or select Pan to move around. Click the zoom percentage to return to 100%.</dd>

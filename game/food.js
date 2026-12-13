@@ -287,6 +287,7 @@ function paintFoodSection(stroke,x,y) {
     next = tile.paint({...sample, pencil:stroke.pencil && {...stroke.pencil}},x,y);
   });
   for(const key of ["distance","heading","pencil","pixelCell","markerRGB"]) stroke[key]=next[key];
+  tutorialAction("food");
 }
 
 function setupFoodPanel(el) {

@@ -292,10 +292,11 @@ function createWindow(name) {
   if (name === "lab") setupLab(el);
   if (name === "color") setupPicker(el);
   if (name === "tank") refreshTank();
+  if (name === "help") el.querySelector("[data-follow-tutorial]").onclick = startTutorial;
   if (name === "photo") el.querySelector("[data-download]").onclick =
     () => photograph(el.querySelector("input").checked);
 }
-function openEditingWindows() {
+function setupEditingDocks() {
   for (const [side, names] of [
     ["left", ["lab", "tank"]],
     ["right", ["food", "diet", "color", "photo"]],
@@ -307,8 +308,6 @@ function openEditingWindows() {
       createWindow(name);
       const win = windows.get(name);
       dock.append(win);
-      if (name === "food") win.hidden = false;
-      else setOpen(name, true);
     }
   }
   syncPicker();
@@ -605,8 +604,11 @@ async function init() {
       state.selectedVariety = state.tank[0];
       spawn(W/2,H/2);
     }
-    else if(pageMode !== "tuning" && pageMode !== "preview") openEditingWindows();
-    if (pageMode === "plate") notify("Select a Bug Tank card, then click the canvas to spawn.", 3400);
+    if (pageMode === "plate") {
+      setupEditingDocks();
+      if (!tutorialSeen()) startTutorial();
+      else notify("Select a Bug Tank card, then click the canvas to spawn.", 3400);
+    }
     requestAnimationFrame(tick);
   } catch (error) {
     notify(

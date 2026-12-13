@@ -1,11 +1,12 @@
 const {test} = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("node:path");
-const {runCheck} = require("./browser.cjs");
+const { runCheck, openPlateTools } = require("./browser.cjs");
 
 test("variety color is inherited independently by each spider", () => runCheck(async (browser,url) => {
   const page = await browser.newPage();
   await page.goto(url);
+  await openPlateTools(page,"lab","tank","color");
   const lab = page.locator('[data-name="lab"]');
   await lab.getByLabel("Hex color").fill("#3366CC");
   assert.equal(await lab.getByLabel("Default color").inputValue(), "#3366cc");
@@ -31,7 +32,7 @@ test("variety color is inherited independently by each spider", () => runCheck(a
   await page.keyboard.press("End");
   assert.deepEqual(await page.evaluate(()=>[state.bugs[0].color,state.bugs[1].color,state.tank.find(v => !v.starter).color]),["#ff66cc","#3366cc","#ff8800"]);
   await page.reload();
-  await page.waitForFunction(()=>state.ready);
+  await openPlateTools(page,"tank");
   assert.equal(await birth(),"#ff8800");
   await tank.getByRole("button",{name:"Edit color of variety 1"}).click();
   await tank.getByLabel("Random at birth").check();

@@ -113,6 +113,7 @@ function spawn(x, y, v = state.selectedVariety) {
     return Math.hypot(b.x-p.x,b.y-p.y) < s.r + Math.max(b.w,b.h)*b.scale/2;
   })) return null;
   state.bugs.push(b);
+  tutorialAction("spawn", b);
   paintTrail(b);
   return b;
 }
@@ -235,7 +236,9 @@ function releaseHold(time, cancel = false) {
     state.selected = h.b;
     syncPicker();
     notify("Spider selected.", 950);
+    tutorialAction("select", h.b);
   }
+  if (h.dragging && !cancel) tutorialAction("drop", h.b);
   state.hold = null;
 }
 function updateIdle(b, idle, dt) {
@@ -434,6 +437,7 @@ function dropLetter(x, y) {
     letter = alphabetFood[Math.floor(Math.random() * alphabetFood.length)];
   }
   state.food.push({x, y, fontSize: 21 / camera.zoom, letter});
+  tutorialAction("food");
 }
 function extendFoodStroke(e) {
   const stroke = foodStroke;
@@ -582,6 +586,7 @@ function resetPlate() {
   resetDraft();
   drawScene(screenCtx);
   notify("Plate cleared. Tank kept.");
+  tutorialAction("reset");
 }
 async function photograph(showSpiders) {
   const layer = document.createElement("canvas");
@@ -606,6 +611,7 @@ async function photograph(showSpiders) {
   a.download =
     "magic-plate-" + new Date().toISOString().replace(/[:.]/g, "-") + ".png";
   a.click();
+  tutorialAction("photo");
   setTimeout(() => URL.revokeObjectURL(url), 30000);
   notify("Photograph saved.");
 }
@@ -621,5 +627,6 @@ function tick(ms) {
   );
   drawScene(screenCtx);
   drawPreviews(dt);
+  positionTutorial(ms);
   requestAnimationFrame(tick);
 }

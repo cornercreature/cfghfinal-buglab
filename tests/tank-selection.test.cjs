@@ -1,13 +1,14 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("node:path");
-const { runCheck } = require("./browser.cjs");
+const { runCheck, openPlateTools } = require("./browser.cjs");
 
 test("canvas births follow the highlighted tank card until refresh", () =>
   runCheck(async (browser, url) => {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     await page.goto(url);
-    const starter = page.getByRole("button", { name: "Select starter 1" });
+    await openPlateTools(page,"lab","tank");
+    const starter = page.locator(".starter-grid .tank-pick").first();
     await starter.waitFor();
     const colors = () => page.evaluate(() => state.bugs.map(b => b.color));
     await page.mouse.click(620, 210);
@@ -35,6 +36,7 @@ test("canvas births follow the highlighted tank card until refresh", () =>
     await page.getByRole("button", { name: "Remove variety 1" }).click();
     assert.equal(await starter.getAttribute("aria-pressed"), "true");
     await page.reload();
+    await openPlateTools(page,"tank");
     await starter.waitFor();
     assert.equal(await page.locator('.tank-pick[aria-pressed="true"]').count(), 0);
     await page.mouse.click(620, 210);
