@@ -167,6 +167,65 @@ function fitWindow(win) {
   win.style.left = clamp(r.left, 0, Math.max(0, W - r.width)) + "px";
   win.style.top = clamp(r.top, 0, Math.max(0, H - r.height)) + "px";
 }
+function enableWindowDrag(el, bar) {
+  const host = $("windows");
+  bar.onpointerdown = (down) => {
+    if (!down.isPrimary || down.button !== 0 || down.target.closest("button")) return;
+    const rect = el.getBoundingClientRect();
+    const offsetX = down.clientX - rect.left, offsetY = down.clientY - rect.top;
+    const docks = Array.from(host.querySelectorAll(".editor-dock"));
+    const listeners = new AbortController();
+    let dragging = false, destination = null;
+
+    function dockAt(x) {
+      return docks.find(dock => {
+        const bounds = dock.getBoundingClientRect();
+        return dock.classList.contains("left") ? x <= bounds.right : x >= bounds.left;
+      });
+    }
+    function move(e) {
+      if (e.pointerId !== down.pointerId) return;
+      if (!dragging) {
+        if (Math.hypot(e.clientX-down.clientX, e.clientY-down.clientY) < 4) return;
+        dragging = true;
+        if (el.parentElement !== host) host.append(el);
+      }
+      el.style.left = clamp(e.clientX-offsetX, 0, Math.max(0, W-el.offsetWidth)) + "px";
+      el.style.top = clamp(e.clientY-offsetY, 0, Math.max(0, H-el.offsetHeight)) + "px";
+      const dock = dockAt(e.clientX);
+      if (dock !== destination) {
+        destination?.classList.remove("drop-target");
+        destination = dock;
+        destination?.classList.add("drop-target");
+      }
+    }
+    function finish(e) {
+      if (e.pointerId !== down.pointerId) return;
+      destination?.classList.remove("drop-target");
+      listeners.abort();
+      if (e.type === "pointerup" && dragging) {
+        const dock = dockAt(e.clientX);
+        if (dock) {
+          const next = Array.from(dock.children).find(other => {
+            if (other.hidden) return false;
+            const r = other.getBoundingClientRect();
+            return e.clientY < r.top + r.height/2;
+          });
+          el.classList.remove("zoomed");
+          el.style.removeProperty("left");
+          el.style.removeProperty("top");
+          dock.insertBefore(el, next ?? null);
+        }
+      }
+      if (host.hasPointerCapture(e.pointerId)) host.releasePointerCapture(e.pointerId);
+    }
+    // Capture on the stationary host so reparenting a window cannot interrupt the drag.
+    host.setPointerCapture(down.pointerId);
+    host.addEventListener("pointermove", move, {signal:listeners.signal});
+    for (const event of ["pointerup","pointercancel","lostpointercapture"])
+      host.addEventListener(event, finish, {signal:listeners.signal});
+  };
+}
 function toggleWindow(name) {
   if (!windows.has(name)) createWindow(name);
   const win = windows.get(name);
@@ -215,25 +274,7 @@ function createWindow(name) {
   el.addEventListener("pointerdown", () => {
     el.style.zIndex = ++topWindow;
   });
-  let offset = null;
-  bar.onpointerdown = (e) => {
-    if (e.target.closest("button")) return;
-    const r = el.getBoundingClientRect();
-    offset = [e.clientX - r.left, e.clientY - r.top];
-    bar.setPointerCapture(e.pointerId);
-  };
-  bar.onpointermove = (e) => {
-    if (!offset) return;
-    if (el.parentElement.classList.contains("editor-dock")) {
-      $("windows").append(el);
-      bar.setPointerCapture(e.pointerId);
-    }
-    el.style.left =
-      clamp(e.clientX - offset[0], 0, Math.max(0, W - el.offsetWidth)) + "px";
-    el.style.top =
-      clamp(e.clientY - offset[1], 0, Math.max(0, H - el.offsetHeight)) + "px";
-  };
-  bar.onlostpointercapture = () => (offset = null);
+  enableWindowDrag(el, bar);
   const [red, yellow, green] = bar.querySelectorAll("button");
   red.onclick = yellow.onclick = () => setOpen(name, false);
   green.onclick = () => {

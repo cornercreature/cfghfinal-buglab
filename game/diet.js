@@ -1,5 +1,5 @@
 "use strict";
-const paintNames = {flat:"Flat Color", metal:"Metal", marker:"Marker", pencil:"Pencil", pixel:"Pixel"};
+const paintNames = {flat:"Blend Paint", metal:"Metal", marker:"Marker", pencil:"Pencil", pixel:"Pixel"};
 const letterGroups = {vowels:"AEIOU", consonants:"BCDFGHJKLMNPQRSTVWXYZ"};
 const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 const digits = "0123456789";
@@ -30,8 +30,12 @@ function labelRule(rule) {
 function dietTarget(b) {
   for (const rule of b.diet) {
     if (Object.hasOwn(paintNames,rule)) {
+      if (b.paintBite?.type === rule && bitePointExists(b.paintBite)) return b.paintBite;
       const target = nearestFlatFood(b.x,b.y,Infinity,rule);
-      if (target) return target;
+      if (target) {
+        b.paintBite = randomPaintBite(target);
+        return b.paintBite;
+      }
       continue;
     }
     let best=null, distance=Infinity;
@@ -42,8 +46,12 @@ function dietTarget(b) {
       const d=(food.x-b.x)**2+(food.y-b.y)**2;
       if (d<distance) {distance=d;best=food;}
     }
-    if (best) return best;
+    if (best) {
+      b.paintBite = null;
+      return best;
+    }
   }
+  b.paintBite = null;
   return null;
 }
 

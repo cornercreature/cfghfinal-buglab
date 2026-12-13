@@ -1,6 +1,13 @@
 "use strict";
-const foodBrush = { texture: "alphabet", width: 24, pixelSize: 8, pixelColor: "#171717", pencilWidth: 3, pencilLightness: 13, metalTint: "#ffffff", markerColor: "#a05bc1", reflectivity: 100, surfaceRise: 50, colors: ["#dc33ff", "#1745ff", "#00e5c3", "#ffe634", "#ff513b"] };
+const foodBrush = { texture: "alphabet", width: 24, markerWidth: 7, pixelSize: 3, pixelColor: "#171717", pencilWidth: 3, pencilLightness: 13, metalTint: "#ffffff", markerColor: "#a05bc1", reflectivity: 100, surfaceRise: 50, colors: ["#dc33ff", "#1745ff", "#00e5c3", "#ffe634", "#ff513b"] };
 
+function brushWidthKey(texture) {
+  if (texture === "marker") return "markerWidth";
+  if (texture === "pencil") return "pencilWidth";
+  return "width";
+}
+
+const foodCellSize = 24;
 function createFoodTile(tx, ty) {
   // The halo supplies neighboring pixels for the metal reflection at tile edges.
   const pad = 96, size = worldTileSize + 2 * pad, ox = tx-pad, oy = ty-pad;
@@ -12,7 +19,7 @@ function createFoodTile(tx, ty) {
   const { markerInk, markerLayer, paintMarker, clearMarkerPath } = createMarkerLayer(size, markFoodTiles, overlayTypes);
   let pencilScratch;
   let metal;
-  const tileWidth = 24;
+  const tileWidth = foodCellSize;
   const foodTiles = new Map();
   const dirtyFoodTiles = new Map();
 
@@ -153,6 +160,10 @@ function createFoodTile(tx, ty) {
 
   return {
     x: tx, y: ty,
+    edibleCell(left,top,type) {
+      syncFoodTiles();
+      return foodTiles.get((left-ox)+","+(top-oy))?.edible[type];
+    },
     paint(stroke, x, y) {
       const local = {...stroke, x:stroke.x-ox, y:stroke.y-oy};
       x -= ox; y -= oy;
@@ -212,6 +223,45 @@ function createFoodTile(tx, ty) {
 }
 
 const foodPages = new Map();
+function edibleCell(left,top,type) {
+  const tx = Math.floor(left/worldTileSize)*worldTileSize;
+  const ty = Math.floor(top/worldTileSize)*worldTileSize;
+  return foodPages.get(tx+","+ty)?.edibleCell(left,top,type);
+}
+function cellOrigin(value) {
+  return Math.floor(value/foodCellSize)*foodCellSize;
+}
+function bitePointExists(point) {
+  const left = cellOrigin(point.x), top = cellOrigin(point.y);
+  const index = (Math.floor(point.y)-top)*foodCellSize + Math.floor(point.x)-left;
+  return edibleCell(left,top,point.type)?.includes(index);
+}
+function randomPaintBite(start) {
+  // Follow neighboring occupied cells from the nearest paint, including across page seams.
+  const pending = [[cellOrigin(start.x),cellOrigin(start.y)]];
+  const visited = new Set();
+  let total = 0, target = start;
+  while (pending.length) {
+    const [left,top] = pending.pop();
+    const key = left+","+top;
+    if (visited.has(key)) continue;
+    visited.add(key);
+    const pixels = edibleCell(left,top,start.type);
+    if (!pixels?.length) continue;
+    // Reservoir sampling gives every edible pixel in this patch the same chance.
+    total += pixels.length;
+    const pick = Math.floor(Math.random()*total);
+    if (pick < pixels.length) {
+      const index = pixels[pick];
+      target = {...start, x:left + index%foodCellSize + 0.5,
+        y:top + Math.floor(index/foodCellSize) + 0.5};
+    }
+    for (let dy=-1;dy<=1;dy++) for (let dx=-1;dx<=1;dx++) {
+      if (dx || dy) pending.push([left+dx*foodCellSize,top+dy*foodCellSize]);
+    }
+  }
+  return target;
+}
 function nearestFlatFood(x,y,limit,type) {
   let best = null;
   for (const tile of foodPages.values()) {
@@ -229,7 +279,7 @@ function biteFood(target,r) {
   visitTiles(foodPages,x,y,x,y,r+96,null,tile=>tile.bite(x,y,r,type));
 }
 function paintFoodSection(stroke,x,y) {
-  const sample = {...stroke, width:stroke.width/camera.zoom,
+  const sample = {...stroke, width:stroke[brushWidthKey(stroke.texture)]/camera.zoom,
     pencilWidth:stroke.pencilWidth/camera.zoom, pixelSize:stroke.pixelSize/camera.zoom};
   const pad = Math.max(sample.width,sample.pencilWidth,sample.pixelSize)+96;
   let next;
@@ -345,8 +395,7 @@ function setupFoodPanel(el) {
       if(input.id==="reflectivity")foodBrush.reflectivity=input.valueAsNumber;
       if(input.id==="surfaceRise")foodBrush.surfaceRise=input.valueAsNumber;
       if (input.id === "foodWidth") {
-        if (foodBrush.texture === "pencil") foodBrush.pencilWidth = input.valueAsNumber;
-        else foodBrush.width = input.valueAsNumber;
+        foodBrush[brushWidthKey(foodBrush.texture)] = input.valueAsNumber;
       }
     };
   }
@@ -363,7 +412,7 @@ function setupFoodPanel(el) {
       width.closest("label").hidden = pixel;
       el.querySelector("#pixelFinish").hidden = !pixel;
       width.min = pencil ? 1 : 4;
-      width.value = pencil ? foodBrush.pencilWidth : foodBrush.width;
+      width.value = foodBrush[brushWidthKey(foodBrush.texture)];
       width.previousElementSibling.value = width.value + " px";
       flat.hidden = foodBrush.texture === "alphabet";
       el.querySelector("#pencilFinish").hidden = !pencil;

@@ -96,6 +96,9 @@ function spawn(x, y, v = state.selectedVariety) {
       dir: random(-Math.PI, Math.PI),
       scale: random(0.15, 0.8) / camera.zoom,
       speed: random(24, 46),
+      wanderAngle: 0,
+      wanderTime: 0,
+      wanderGoal: 0,
       phase: random(0, 12),
       gait: random(0, 0.3),
       injury: 0,
@@ -260,24 +263,25 @@ function advance(b, dt) {
     b.healAt = b.injury ? now + 5 : Infinity;
   }
   b.gait += dt;
-  const nearest = b.action === "eat" ? null : dietTarget(b);
-  updateIdle(b, !nearest && b.action === "default", dt);
-  if (b.idleTime !== null) return;
-  let goal = b.dir;
-  const offscreen = b.x < camera.x || b.x > camera.x+W/camera.zoom ||
-    b.y < camera.y || b.y > camera.y+H/camera.zoom;
-  if (offscreen && !nearest) return;
-  const chasing = nearest && b.action !== "eat";
-  if (chasing) {
-    goal = Math.atan2(nearest.y - b.y, nearest.x - b.x);
-    if (
-      Math.hypot(nearest.x-b.x, nearest.y-b.y) < Math.max(nearest.flat ? 1 : 12, b.w * b.scale * 0.48) &&
-      b.action === "default"
-    ) {
-      if(nearest.flat){
+  const food = dietTarget(b);
+  updateIdle(b, !food && b.action === "default", dt);
+  if (!food) return;
+  let goal = b.exitHeading;
+  let distance = dt * b.speed * 0.05;
+  if (b.action !== "eat") {
+    const target = food.flat ? food : letterBitePoint(b,food);
+    const dx = target.x-b.x, dy = target.y-b.y;
+    const remaining = Math.hypot(dx,dy);
+    const reach = Math.max(food.flat ? 1 : 12, b.w * b.scale * 0.48);
+    if (remaining <= reach && b.action === "default") {
+      if (food.flat) {
         const radius=clamp(b.w*b.scale*.25,5,28);
-        biteFood(nearest,radius);
-      }else state.food.splice(state.food.indexOf(nearest), 1);
+        biteFood(food,radius);
+        b.paintBite = null;
+      } else {
+        state.food.splice(state.food.indexOf(food), 1);
+        b.letterBite = null;
+      }
       let dx = 0, dy = 0;
       for (const other of state.bugs) {
         if (other === b || other.action === "dead") continue;
@@ -287,14 +291,21 @@ function advance(b, dt) {
       }
       b.exitHeading = dx || dy ? Math.atan2(dy,dx) : b.dir + random(-1.4,1.4);
       act(b, "eat");
+      return;
     }
+    // Hold a steering bias for part of a stride, then ease toward the next one.
+    b.wanderTime -= dt;
+    if (b.wanderTime <= 0) {
+      b.wanderTime = random(0.55,1.35);
+      b.wanderGoal = random(-0.48,0.48);
+    }
+    b.wanderAngle += (b.wanderGoal-b.wanderAngle) * (1-Math.exp(-3*dt));
+    const bearing = Math.atan2(dy,dx);
+    goal = bearing + b.wanderAngle * clamp((remaining-reach)/b.speed,0,1);
+    // Shorten the forward step during sharp turns so a small target can't be orbited.
+    distance = Math.min(dt*b.speed,remaining) * Math.max(0,Math.cos(angleDiff(bearing,b.dir)));
   }
-  if (b.action === "eat") goal = b.exitHeading;
   b.dir += clamp(angleDiff(goal, b.dir), -dt * 2.75, dt * 2.75);
-  const distance =
-    dt *
-    b.speed *
-    (nearest ? 1 : 0.05);
   const x = b.x + Math.cos(b.dir) * distance;
   const y = b.y + Math.sin(b.dir) * distance;
   const away = oilContact(b, x, y);
@@ -302,18 +313,38 @@ function advance(b, dt) {
   else b.dir = away;
   paintTrail(b);
 }
-function drawFood(c) {
-  for (const tile of foodPages.values()) if (visibleTile(tile)) tile.draw(c);
+function drawLetter(c,letter,x,y,size) {
   c.fillStyle = "#0009FF";
   c.textAlign = "center";
   c.textBaseline = "middle";
-  for (const f of state.food) {
-    const size = f.fontSize ?? 21;
-    c.font = `normal ${size}px "Times New Roman", Times, serif`;
-    c.fillText(f.letter, f.x, f.y);
-    const metrics = c.measureText(f.letter);
-    c.fillRect(f.x - metrics.width / 2, f.y - metrics.alphabeticBaseline + 2*size/21, metrics.width, size/21);
+  c.font = `normal ${size}px "Times New Roman", Times, serif`;
+  c.fillText(letter,x,y);
+  const metrics = c.measureText(letter);
+  c.fillRect(x-metrics.width/2,y-metrics.alphabeticBaseline+2*size/21,metrics.width,size/21);
+}
+const letterPixels = new Map();
+function letterBitePoint(b,food) {
+  if (b.letterBite?.food === food) return b.letterBite;
+  let pixels = letterPixels.get(food.letter);
+  if (!pixels) {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 64;
+    const ctx = canvas.getContext("2d");
+    drawLetter(ctx,food.letter,32,32,48);
+    const rgba = ctx.getImageData(0,0,64,64).data;
+    pixels = [];
+    for (let i=0;i<64*64;i++) if (rgba[i*4+3]>=128) pixels.push(i);
+    letterPixels.set(food.letter,pixels);
   }
+  const index = pixels[Math.floor(Math.random()*pixels.length)];
+  const scale = (food.fontSize ?? 21)/48;
+  b.letterBite = {food,x:food.x+(index%64-31.5)*scale,
+    y:food.y+(Math.floor(index/64)-31.5)*scale};
+  return b.letterBite;
+}
+function drawFood(c) {
+  for (const tile of foodPages.values()) if (visibleTile(tile)) tile.draw(c);
+  for (const f of state.food) drawLetter(c,f.letter,f.x,f.y,f.fontSize ?? 21);
 }
 function drawTrails(c, spiders) {
   c.save();
