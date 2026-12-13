@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Starter bug editor · Bug Lab</title>
+  <link rel="icon" href="assets/buglab-favicon.png">
+  <link rel="stylesheet" href="plate.css?v=66-panel">
+  <link rel="stylesheet" href="sliders.css?v=2">
+  <link rel="stylesheet" href="starter-editor.css?v=2">
+  <script defer src="assets/game-sprites.js?v=2"></script>
+  <script defer src="sprite.js?v=4"></script>
+  <script defer src="diet.js?v=12"></script>
+  <script defer src="variety.js?v=2"></script>
+  <script defer src="starter-bugs.js"></script>
+  <script defer src="starter-editor.js?v=2"></script>
+</head>
+<body>
+  <main id="desktop">
+    <section class="window">
+      <h1>Starter bug editor</h1>
+      <div class="window-content">
+        <div class="starter-cards" aria-label="Starter bugs"></div>
+        <div class="file-actions">
+          <button id="open-set">Open set</button>
+          <input id="set-file" type="file" accept=".js" hidden>
+          <button id="export-set">Export six starters</button>
+        </div>
+        <p>Replace <code>game/starter-bugs.js</code> with the exported file, then reload Bug Lab.</p>
+        <p id="status" role="status"></p>
+      </div>
+    </section>
+    <section class="window">
+      <h2 id="slot-title">Starter 1</h2>
+      <div class="window-content lab-inner">
+        <label class="starter-name">Bug name<input id="starter-name" type="text" autocomplete="off"></label>
+        <div class="lab-display">
+          <canvas id="preview" class="specimen" aria-label="Live starter preview"></canvas>
+          <div class="shape-group" role="group" aria-label="Base shape">
+            <button data-shape="ellipse" aria-label="Ellipse"></button>
+            <button data-shape="rectangle" aria-label="Rectangle"></button>
+          </div>
+        </div>
+        <div class="dimension">
+          <label>Length<input type="range" name="h" min="55" max="260"></label>
+          <label>Width<input type="range" name="w" min="45" max="260"></label>
+        </div>
+        <div class="variety-color"></div>
+        <fieldset class="birth-diet"><legend>Diet at birth</legend><div class="diet-editor"></div></fieldset>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

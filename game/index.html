@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#919191" />
     <title>Draw with Spiders</title>
     <link rel="icon" type="image/png" sizes="520x520" href="assets/buglab-favicon.png" />
-    <link rel="stylesheet" href="plate.css?v=49-panel" />
+    <link rel="stylesheet" href="plate.css?v=66-panel" />
     <link rel="stylesheet" href="sliders.css?v=2" />
   </head>
   <body>
@@ -20,7 +20,7 @@
         <div class="tool-group" id="topTools"></div>
         <div class="tool-group" id="bottomTools"></div>
       </nav>
-      <button id="oilMode" type="button" aria-label="Essential oil" title="Essential oil" aria-pressed="false"><img src="assets/oil.svg" alt=""></button>
+      <button id="oilMode" type="button" aria-label="Essential oil" data-tip="Essential oil eraser" aria-pressed="false"><img src="assets/oil-eraser.png?v=2" alt="" draggable="false"></button>
       <div id="oilSettings">
         <div class="window-content">
         <label>Eraser size <output for="oilSize">40 px</output><input id="oilSize" type="range" min="8" max="160" value="40"></label>
@@ -30,12 +30,12 @@
       <button
         id="foodMode"
         type="button"
-        aria-label="Distribute letter food"
+        aria-label="Food"
         aria-keyshortcuts="F"
         aria-pressed="false"
-        data-tip="Letter food"
+        data-tip="Food"
       >
-        <span aria-hidden="true" class="crumb-icon"><i></i><i></i><i></i></span>
+        <img src="assets/food-icon.png?v=2" alt="" draggable="false">
       </button>
       <nav id="cameraTools" aria-label="Canvas navigation">
         <button id="panTool" aria-pressed="false" title="Pan canvas (or hold Space and drag)">Pan</button>
@@ -43,7 +43,7 @@
       </nav>
       <form id="sequenceForm" hidden>
         <label for="alphabetSequence">Alphabet sequence</label>
-        <input id="alphabetSequence" placeholder="Random letters" autocomplete="off" spellcheck="false">
+        <input id="alphabetSequence" placeholder="Random letters &amp; digits" autocomplete="off" spellcheck="false">
         <button type="submit">Apply</button>
       </form>
       <div id="windows"></div>
@@ -52,10 +52,9 @@
     </main>
     <template id="tuningContent">
       <div class="workbench">
-        <section><h2>Spawn size</h2><p>Size of new spiders as a percentage of their designed size.</p><div id="sizes"></div></section>
-        <section><h2>Press timeline</h2><p>Release before Pickup to select a spider. Drag between Pickup and Light damage to carry it.</p><div id="times"></div></section>
-        <section><div class="tune-actions"><button id="trialRun">Preview spider</button><button id="restore">Restore defaults</button></div>
-          <span id="saved" role="status"></span><div id="trialHost"></div></section>
+        <section><h2>Spawn size</h2><p>Spiders hatch at 15%–80% of their designed size on screen.</p></section>
+        <section><div class="tune-actions"><button id="trialRun">Preview spider</button></div>
+          <div id="trialHost"></div></section>
       </div>
     </template>
     <template id="foodContent">
@@ -97,17 +96,15 @@
     </template>
     <template id="labContent"
       ><div class="lab-inner">
+        <label class="lab-name">Bug name<input type="text" name="bugName" autocomplete="off"></label>
         <div class="lab-display">
           <canvas
             class="specimen"
             aria-label="Live preview of the engineered spider"
           ></canvas>
           <div class="shape-group" role="group" aria-label="Base shape">
-            <button data-shape="ellipse" aria-label="Ellipse">
-              <img src="assets/1d665.svg" alt="" /></button
-            ><button data-shape="rectangle" aria-label="Rectangle">
-              <i></i>
-            </button>
+            <button data-shape="ellipse" aria-label="Ellipse"></button>
+            <button data-shape="rectangle" aria-label="Rectangle"></button>
           </div>
         </div>
         <div class="lab-controls">
@@ -139,17 +136,11 @@
     >
     <template id="dietContent"><div class="target-label">selected spider’s diet</div><div class="diet-editor"></div></template>
     <template id="tankContent"
-      ><div class="tank-grid"></div>
+      ><h2 class="tank-heading">Starter bugs</h2><div class="tank-grid starter-grid"></div>
+      <h2 class="tank-heading">Your bugs</h2><div class="tank-grid custom-grid"></div>
       <div class="variety-color"></div>
       <p class="tank-count"></p
     ></template>
-    <template id="varietyColorControls">
-      <fieldset class="birth-diet"><legend>Color at birth</legend>
-        <input type="color" aria-label="Default color">
-        <input type="text" aria-label="Hex color" maxlength="7" size="7" spellcheck="false">
-        <label><input type="checkbox"> Random at birth</label>
-      </fieldset>
-    </template>
     <template id="photoContent">
       <div class="download-controls">
         <label><input type="checkbox" checked> Show spiders in download</label>
@@ -176,7 +167,7 @@
         <dl>
           <dt>Spawn &amp; select</dt>
           <dd>
-            Click the canvas to spawn a spider with a random body and trail color.
+            Select a Bug Tank card, then click empty canvas to spawn that variety. Each click uses the same variety until you pick another.
             Click a spider briefly to select it for the color picker.
           </dd>
           <dt>Pick up &amp; damage</dt>
@@ -197,8 +188,8 @@
           <dt>Lab &amp; tank</dt>
           <dd>
             Choose a body shape and its dimensions, then add the variety to your
-            tank. Choose one to three foods in order, or select Random at birth. Spawn directly from the lab to use that design. Canvas clicks draw from your tank, or from the lab when the tank is empty. The tank has
-            six reusable slots. On each refresh, the starter spider gets three distinct painted food textures in ranked order.
+            tank. Choose one to three foods in order, or select Random at birth. Spawn directly from the lab to use that design. The tank has
+            six permanent starter bugs and six slots for your own varieties.
           </dd>
           <dt>Reset &amp; photograph</dt>
           <dd>
@@ -208,19 +199,21 @@
         </dl>
       </div></template
     >
-    <script src="tuning.js?v=5" defer></script>
+    <script src="tuning.js?v=7" defer></script>
     <script src="assets/game-sprites.js?v=2" defer></script>
     <script src="sprite.js?v=4" defer></script>
     <script src="world.js?v=4" defer></script>
-    <script src="diet.js?v=11" defer></script>
+    <script src="diet.js?v=12" defer></script>
     <script src="marker.js?v=3" defer></script>
     <script src="pencil.js?v=3" defer></script>
     <script src="metal.js?v=8" defer></script>
     <script src="food.js?v=16" defer></script>
     <script src="smudge.js" defer></script>
     <script src="oil.js?v=7" defer></script>
-    <script src="plate.js?v=26" defer></script>
-    <script src="tools.js?v=19" defer></script>
+    <script src="starter-bugs.js" defer></script>
+    <script src="variety.js?v=2" defer></script>
+    <script src="plate.js?v=32" defer></script>
+    <script src="tools.js?v=30" defer></script>
   </body>
 </html>
           <dt>Navigate the canvas</dt>

@@ -1,4 +1,6 @@
 :root {
+  --button-highlight: #d9d9d9;
+  --window-title-color: #777;
   --ui-family: "National Park", "Arial Rounded MT Bold", Arial, sans-serif;
   --ui-title: 400 16px/20px var(--ui-family);
   --ui-heading: 600 18px/24px var(--ui-family);
@@ -26,6 +28,7 @@ body {
 }
 #desktop {
   position: relative;
+  --right-dock-inset: 10px;
   isolation: isolate;
   user-select: none;
   touch-action: none;
@@ -72,6 +75,7 @@ button:disabled {
   border-radius: clamp(8px, 1vw, 14px);
 }
 .tool-group {
+  color: var(--window-title-color);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -95,13 +99,16 @@ button:disabled {
 .tool-group > button img {
   display: block;
 }
+.tool-group > button[data-tool="diet"] img {
+  border-radius: 50%;
+}
 .rule {
   width: calc(var(--unit) * 0.845);
   height: clamp(2px, 0.34vh, 4px);
   background: url(assets/38305.svg) center/100% 100%;
 }
 .tool-group [data-tip]:is(:hover, :focus-visible)::after,
-#foodMode:is(:hover, :focus-visible)::after {
+:is(#foodMode, #oilMode):is(:hover, :focus-visible)::after {
   content: attr(data-tip);
   position: absolute;
   left: calc(100% + 12px);
@@ -125,47 +132,26 @@ button:disabled {
 #foodMode {
   position: absolute;
   z-index: 2;
-  width: clamp(66px, min(10.9vw, 15.4vh), 158px);
+  width: var(--mode-size);
   height: auto;
   aspect-ratio: 1;
-  right: 3%;
+  right: var(--right-dock-inset);
   bottom: 5.25%;
   background: #ffffffe3;
   border-width: 2px;
 }
-#foodMode[aria-pressed="true"] i {
-  background: #686868;
+#desktop #foodMode[aria-pressed="true"] { background-color: var(--button-highlight); }
+:is(.tool-group > button, #foodMode, #oilMode):is([aria-pressed="true"], :active) img {
+  filter: brightness(0) invert(1);
 }
-#foodMode:is(:hover, :focus-visible)::after {
+:is(#foodMode, #oilMode):is(:hover, :focus-visible)::after {
   left: auto;
   right: calc(100% + 8px);
 }
-.crumb-icon {
-  position: relative;
-  width: 46%;
-  aspect-ratio: 69/76;
-}
-.crumb-icon i {
-  position: absolute;
-  background: #d9d9d9;
-}
-.crumb-icon i:nth-child(1) {
-  width: 51%;
-  aspect-ratio: 1;
-  top: 0;
-  right: 0;
-}
-.crumb-icon i:nth-child(2) {
-  width: 32%;
-  aspect-ratio: 1;
-  top: 43%;
-  left: 0;
-}
-.crumb-icon i:nth-child(3) {
-  width: 42%;
-  aspect-ratio: 1;
-  right: 4%;
-  bottom: 0;
+#foodMode img {
+  display: block;
+  width: 100%;
+  border-radius: 50%;
 }
 #trailLayer,
 #scene {
@@ -208,14 +194,16 @@ button:disabled {
   height: clamp(24px, 3.1vh, 34px);
   background: #e5e4e4;
   border-bottom: 1px solid #cfcfcf;
-  position: relative;
+  position: sticky;
+  top: 0;
+  z-index: 2;
   display: grid;
   grid-template-columns: minmax(max-content, 1fr) minmax(0, max-content) 1fr;
   align-items: center;
   column-gap: var(--field-gap);
   padding-inline: clamp(4px, 6.5cqi, 13px);
   cursor: grab;
-  color: #777;
+  color: var(--window-title-color);
   font: var(--ui-title);
   touch-action: none;
 }
@@ -279,27 +267,27 @@ button:disabled {
   gap: 3px;
 }
 .lab-inner { display: grid; gap: var(--section-gap); }
+.lab-name { display: grid; gap: var(--field-gap); }
 .shape-group button {
+  display: grid;
+  place-items: center;
   width: clamp(18.9px, 8.4cqw, 27.3px);
   aspect-ratio: 1;
-  background: white;
-  border: 1px solid #ddd;
-  border-radius: 4px;
-  padding: 0;
-  vertical-align: middle;
+  color: var(--window-title-color);
 }
-.shape-group img {
-  width: 100%;
-  display: block;
-}
-.shape-group i {
-  display: inline-block;
+.shape-group button::before {
+  content: "";
   height: 52%;
   width: 38%;
-  background: #cecece;
+  background: currentColor;
 }
-.shape-group button[aria-pressed="true"] {
-  border-color: #777;
+.shape-group [data-shape="ellipse"]::before {
+  width: 62%;
+  height: 62%;
+  border-radius: 50%;
+}
+.shape-group button:is([aria-pressed="true"], :active) {
+  color: #fff;
 }
 .dimension {
   flex: 1;
@@ -347,6 +335,15 @@ button:disabled {
   position: absolute;
   inset: 0;
 }
+#desktop .tank-grid .slot .tank-pick {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  border-radius: inherit;
+  background: transparent;
+}
+.tank-pick[aria-pressed=true] { outline: 2px solid #444; outline-offset: 1px; }
+.tank-pick:focus-visible { outline: 3px double currentColor; outline-offset: 2px; }
 .edit-variety-color { position: absolute; top: 4px; left: 4px; border-radius: 5px; }
 
 .remove {
@@ -429,9 +426,9 @@ button:disabled {
   font-display: swap;
 }
 
-.diet-label { position: absolute; bottom: 4%; left: 50%; transform: translateX(-50%); white-space: nowrap; font: var(--ui-caption); background: transparent; padding: 1px 5px; border-radius: 3px; }
+.tank-card-name { position: absolute; bottom: 4%; left: 50%; transform: translateX(-50%); white-space: nowrap; font: var(--ui-caption); background: transparent; padding: 1px 5px; border-radius: 3px; }
 .trial :is(#tools,#foodMode){display:none}
-.tuning-icon{display:grid;gap:5px;width:50%;color:#565656}
+.tuning-icon{display:grid;gap:5px;width:50%}
 .tuning-icon i{position:relative;height:2px;background:currentColor}
 .tuning-icon i::after{content:"";position:absolute;top:50%;left:20%;transform:translateY(-50%);width:5px;height:5px;border-radius:50%;background:white;border:2px solid currentColor}
 .tuning-icon i:nth-child(2)::after{left:60%}
@@ -457,9 +454,9 @@ button:disabled {
 #desktop.carrying, #desktop.carrying * { cursor: grabbing; }
 
 #desktop { --mode-size:clamp(66px,min(10.9vw,15.4vh),158px); }
-#oilMode { position:absolute; z-index:2; right:calc(3% + var(--mode-size) + 10px); bottom:5.25%; width:var(--mode-size); aspect-ratio:1; display:grid; place-items:center; padding:0; border:2px solid #e5e5e5; border-radius:50%; background:rgba(255,255,255,.73); }
-#oilMode img { width:58%; height:auto; transform:translateX(-2%); }
-#oilSettings { right:3%; bottom:calc(5.25% + var(--mode-size) + 10px); }
+#oilMode { position:absolute; z-index:2; right:calc(var(--right-dock-inset) + var(--mode-size) + 10px); bottom:5.25%; width:var(--mode-size); aspect-ratio:1; display:grid; place-items:center; padding:0; border:2px solid #e5e5e5; border-radius:50%; background:rgba(255,255,255,.73); }
+#oilMode img { display: block; width: 100%; height: auto; border-radius: 50%; }
+#oilSettings { right:var(--right-dock-inset); bottom:calc(5.25% + var(--mode-size) + 10px); }
 #oilSettings { position:absolute; z-index:2; background:white; border:1px solid #ccc; border-radius:10px; width:min(210px,64vw); display:none; }
 #oilMode[aria-pressed=true] + #oilSettings { display:block; }
 #oilSettings output { float:right; color:#555; }
@@ -495,8 +492,30 @@ button:disabled {
 
 #markerFinish, #metalFinish { margin-top:var(--section-gap); }
 
-#cameraTools{position:absolute;right:16px;top:16px;z-index:3;display:flex;background:white;border:1px solid #ddd;border-radius:9px;overflow:hidden}
-#cameraTools button{background:white;border:0;min-height:36px;padding:0 10px}
+#cameraTools {
+  --camera-padding: 10px;
+  --zoom-inset: 5px;
+  position: absolute;
+  right: 16px;
+  top: 16px;
+  z-index: 3;
+  display: flex;
+  padding-inline-end: calc(var(--camera-padding) - var(--zoom-inset));
+  background: white;
+  border: 1px solid #ddd;
+  border-radius: 9px;
+  overflow: hidden;
+}
+#cameraTools button { min-height: 36px; padding: 0 var(--camera-padding); }
+#desktop :is(#zoomOut, #zoomIn) {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: var(--zoom-inset) solid transparent;
+  border-radius: 50%;
+  background-clip: padding-box;
+}
+#desktop :is(#panTool, #zoomValue) { background-color: transparent; }
 .birth-diet {
   margin: 0;
   padding: 0;
@@ -584,7 +603,7 @@ button:disabled {
 .diet-editor button,.diet-fields input{background:white;border:1px solid #ccc;border-radius:4px;padding:4px;margin:0}
 .diet-editor button[aria-pressed=true]{background:#ddd}
 .tool-group{gap:clamp(2px,1vh,12px)}
-.diet-label{max-width:95%;overflow:hidden;text-overflow:ellipsis}
+.tank-card-name{max-width:95%;overflow:hidden;text-overflow:ellipsis}
 #sequenceForm:not([hidden]) {
   position: absolute;
   z-index: 19;
@@ -640,7 +659,7 @@ button:disabled {
 .editor-dock.right {
   top: 60px;
   bottom: calc(5.25% + var(--mode-size) + 8px);
-  right: 10px;
+  right: var(--right-dock-inset);
 }
 .editor-dock > .window[data-name] {
   position: relative;
@@ -651,7 +670,6 @@ button:disabled {
   flex: 0 1 auto;
   overscroll-behavior: contain;
 }
-.editor-dock .titlebar { position: sticky; top: 0; z-index: 1; }
 #oilMode[aria-pressed=true] + #oilSettings { z-index: 6; }
 .editor-dock.right > .window[data-name="diet"] { flex-shrink: 0; max-height: 40vh; }
 .editor-dock .lab-inner { width: 100%; }
@@ -683,7 +701,6 @@ button:disabled {
 .window .window-content :is(iframe, .lab-display, .color-display, .slot) {
   border-radius: 8%;
 }
-.shape-group button img { border-radius: inherit; }
 
 .dimension, .rgb { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--row-gap); }
 .rgb, .tank-grid + .variety-color:not(:empty) { margin-top: var(--section-gap); }
@@ -709,7 +726,10 @@ button:disabled {
   border-radius: 9999px;
   background-color: var(--traffic-color, #e7e7e7);
 }
-#desktop button:enabled:is(:hover, :focus) { background-color: var(--traffic-color, #d9d9d9); }
+#desktop button:enabled:is(:hover, :focus) { background-color: var(--traffic-color, var(--button-highlight)); }
 #desktop .window-content button { padding-inline: .7em; }
 #desktop :is(.shape-group, .blend-controls, .diet-row-actions) button, #desktop .remove { padding: 0; }
 .food-choices { display: flex; flex-wrap: wrap; }
+
+.tank-heading { font: var(--ui-heading); margin: 0 0 var(--row-gap); }
+.tank-grid + .tank-heading { margin-top: var(--section-gap); }

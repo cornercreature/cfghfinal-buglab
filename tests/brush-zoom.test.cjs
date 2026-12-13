@@ -73,7 +73,7 @@ test("direct file launch loads spider artwork and paints repeating alphabet stro
   assert(await input.isVisible());
   await page.mouse.click(260, 110);
   assert.deepEqual(await page.evaluate(() => state.food.map(f => [f.letter,f.x])), [["A",120],["B",216],["A",260]]);
-  await input.fill("z");
+  await input.fill("z09!");
   await page.click("#zoomOut");
   assert.equal(await page.evaluate(() => sequenceIndex), 1);
   for (const x of [280,300,320,340]) await page.mouse.click(x,110);
@@ -81,9 +81,11 @@ test("direct file launch loads spider artwork and paints repeating alphabet stro
   await input.press("Enter");
   await page.mouse.click(360,110);
   assert.equal(await page.evaluate(() => state.food.at(-1).letter), "Z");
+  for (const x of [380,400]) await page.mouse.click(x,110);
+  assert.deepEqual(await page.evaluate(() => state.food.slice(-2).map(f=>f.letter)), ["0","9"]);
   await input.fill("");
   await input.press("Enter");
   await page.mouse.click(280, 110);
-  assert.equal(await page.evaluate(() => state.food.length), 7);
-  assert.match(await page.evaluate(() => state.food.at(-1).letter), /^[A-Z]$/);
+  assert.equal(await page.evaluate(() => state.food.length), 9);
+  assert.match(await page.evaluate(() => state.food.at(-1).letter), /^[A-Z0-9]$/);
 },path.resolve(__dirname,"../game")));

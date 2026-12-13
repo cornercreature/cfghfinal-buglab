@@ -6,10 +6,7 @@ const pageMode = params.has("tuning")
     ? "preview"
     : "plate";
 const tuningKey = "buglab-tuning-v1";
-const minimumSpawnPercent = 2;
 const defaults = {
-  minSize: minimumSpawnPercent,
-  maxSize: 76,
   nudge: 0.4,
   light: 0.8,
   serious: 1.8,
@@ -21,12 +18,9 @@ function readTuning() {
     const values = JSON.parse(localStorage.getItem(tuningKey));
     if (
       values &&
-      Object.keys(defaults).every((k) => Number.isFinite(values[k])) &&
-      values.minSize >= minimumSpawnPercent &&
-      values.maxSize <= 120 &&
-      values.minSize <= values.maxSize &&
       timingKeys.every(
         (k, i) =>
+          Number.isFinite(values[k]) &&
           values[k] >= 0.05 &&
           values[k] <= 6 &&
           (!i || values[k] - values[timingKeys[i - 1]] >= 0.04999),
@@ -43,84 +37,9 @@ function injuredCutoff() {
 window.addEventListener("storage", (e) => {
   if (e.key === tuningKey || e.key === null) {
     tuning = readTuning();
-    refreshControls();
   }
 });
-const controls = [];
-function refreshControls() {
-  for (const { input, output, key, size } of controls) {
-    input.value = tuning[key];
-    output.textContent = size
-      ? tuning[key] + "%"
-      : tuning[key].toFixed(2) + " s";
-    input.setAttribute("aria-valuetext", output.textContent);
-  }
-}
 function setupWorkbench(main) {
-  function save() {
-    try {
-      localStorage.setItem(tuningKey, JSON.stringify(tuning));
-      main.querySelector("#saved").textContent = "Saved in this browser.";
-    } catch {
-      main.querySelector("#saved").textContent = "Browser storage unavailable.";
-    }
-    refreshControls();
-  }
-  function rail(id, keys, labels, min, max, step, size) {
-    const group = main.querySelector(id),
-      rail = document.createElement("div"),
-      legend = document.createElement("div");
-    rail.className = "tune-rail";
-    legend.className = "tune-legend";
-    group.append(rail, legend);
-    keys.forEach((key, i) => {
-      const input = document.createElement("input"),
-        output = document.createElement("output"),
-        label = document.createElement("label");
-      input.type = "range";
-      input.id = "tune-" + key;
-      input.min = min;
-      input.max = max;
-      input.step = step;
-      input.setAttribute("aria-label", labels[i]);
-      label.htmlFor = input.id;
-      label.append(labels[i], output);
-      rail.append(input);
-      legend.append(label);
-      controls.push({ input, output, key, size });
-      input.oninput = () => {
-        const gap = size ? 0 : step;
-        const low = i ? tuning[keys[i - 1]] + gap : min,
-          high = i + 1 < keys.length ? tuning[keys[i + 1]] - gap : max;
-        tuning[key] = Number(
-          Math.max(low, Math.min(high, +input.value)).toFixed(2),
-        );
-        save();
-      };
-    });
-  }
-  rail(
-    "#sizes",
-    ["minSize", "maxSize"],
-    ["Smallest", "Largest"],
-    minimumSpawnPercent,
-    120,
-    1,
-    true,
-  );
-  rail(
-    "#times",
-    timingKeys,
-    ["Pickup", "Light damage", "Serious damage", "Death"],
-    0.05,
-    6,
-    0.05,
-    false,
-  );
-  main.querySelector("#restore").onclick = () => {
-    tuning = { ...defaults };
-    save();
-  };
   main.querySelector("#trialRun").onclick = () => {
     const frame = document.createElement("iframe");
     frame.title = "Interactive spider test plate";
@@ -128,5 +47,4 @@ function setupWorkbench(main) {
     main.querySelector("#trialHost").replaceChildren(frame);
     fitWindow(main);
   };
-  refreshControls();
 }

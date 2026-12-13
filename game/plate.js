@@ -8,6 +8,7 @@ const state = {
   bugs: [],
   food: [],
   tank: [],
+  selectedVariety: null,
   selected: null,
   hold: null,
   foodMode: false,
@@ -73,19 +74,11 @@ function randomColor() {
       .join("")
   );
 }
-function specimen(shape = "ellipse", w = 160, h = 160, color = "#080808") {
-  return {
-    shape,
-    w,
-    h,
-    color,
-    action: "default",
-    age: 0,
-    gait: 0,
-    frozenGait: 0,
-  };
-}
-function spawn(x, y, v = state.tank[Math.floor(Math.random() * state.tank.length)] ?? draft) {
+function spawn(x, y, v = state.selectedVariety) {
+  if (!v) {
+    notify(state.tank.length ? "Select a Bug Tank card to spawn that variety." : "Add a variety to the Bug Tank from the Lab first.");
+    return null;
+  }
   if (!validDiet(v?.diet)) {
     if (!windows.has("lab") || windows.get("lab").hidden) toggleWindow("lab");
     notify("Choose a diet or Random in the Spider Lab first.");
@@ -95,14 +88,13 @@ function spawn(x, y, v = state.tank[Math.floor(Math.random() * state.tank.length
     specimen(v.shape, v.w, v.h, v.randomColor ? randomColor() : v.color),
     {
       id: nextId++,
+      name: v.name?.trim() || "",
       diet: v.diet === "random" ? randomDiet() : v.diet.slice(),
       exitHeading: 0,
       x,
       y,
       dir: random(-Math.PI, Math.PI),
-      scale:
-        random(tuning.minSize / 100, tuning.maxSize / 100) *
-        clamp(Math.min(W / 1080, H / 735), 0.55, 1.24),
+      scale: random(0.15, 0.8) / camera.zoom,
       speed: random(24, 46),
       phase: random(0, 12),
       gait: random(0, 0.3),
@@ -408,7 +400,7 @@ function dropLetter(x, y) {
     sequenceIndex = (sequenceIndex + 1) % alphabetSequence.length;
     if (letter === " ") return;
   } else {
-    letter = String.fromCharCode(65 + Math.floor(Math.random() * 26));
+    letter = alphabetFood[Math.floor(Math.random() * alphabetFood.length)];
   }
   state.food.push({x, y, fontSize: 21 / camera.zoom, letter});
 }

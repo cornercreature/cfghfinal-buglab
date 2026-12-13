@@ -1,7 +1,7 @@
 "use strict";
 const windowNames = {
   lab: "Bug lab",
-  food: "Food textures",
+  food: "Food",
   tuning: "Tuning workbench",
   diet: "Spider diet",
   tank: "Bug tank",
@@ -10,14 +10,14 @@ const windowNames = {
   photo: "Download",
 };
 const icons = {
-  tank: ["9e114", 75],
-  color: ["2b49f", 72],
-  reset: ["d1c12", 100],
-  photo: ["64d25", 58],
-  help: ["a7ade", 37],
+  tank: ["9e114.svg", 75],
+  color: ["2b49f.svg", 72],
+  diet: ["diet-icon.png?v=2", 100],
+  reset: ["d1c12.svg", 100],
+  photo: ["64d25.svg", 58],
+  help: ["a7ade.svg", 37],
 };
 const toolNames = {
-  tuning: "Tuning workbench",
   diet: "Spider diet",
   lab: "Spider lab",
   tank: "Bug tank",
@@ -66,12 +66,12 @@ function makeToolbar() {
   $("sequenceForm").onsubmit = event => {
     event.preventDefault();
     const input = $("alphabetSequence");
-    alphabetSequence = input.value.replace(/[^a-zA-Z ]/g, "").toUpperCase();
+    alphabetSequence = input.value.replace(/[^a-zA-Z0-9 ]/g, "").toUpperCase();
     sequenceIndex = 0;
     input.value = alphabetSequence;
   };
   for (const [group, ids] of [
-    ["topTools", ["lab", "tank", "color", "diet", "tuning"]],
+    ["topTools", ["lab", "tank", "color", "diet"]],
     ["bottomTools", ["reset", "photo", "help"]],
   ]) {
     for (const id of ids) {
@@ -80,18 +80,10 @@ function makeToolbar() {
       button.dataset.tip = toolNames[id];
       button.setAttribute("aria-label", toolNames[id]);
       if (id === "lab") button.append(labIcon());
-      else if (id === "diet") button.textContent = "Diet";
-      else if (id === "tuning") {
-        const icon = document.createElement("span");
-        icon.className = "tuning-icon";
-        icon.setAttribute("aria-hidden", "true");
-        icon.append(document.createElement("i"), document.createElement("i"), document.createElement("i"));
-        button.append(icon);
-      }
       else {
         const [file, w] = icons[id],
           img = new Image();
-        img.src = "assets/" + file + ".svg";
+        img.src = "assets/" + file;
         img.alt = "";
         img.style.width = w + "%";
         button.append(img);
@@ -164,7 +156,7 @@ function setOpen(name, open) {
   }
   document
     .querySelector('[data-tool="' + name + '"]')
-    .setAttribute("aria-pressed", String(open));
+    ?.setAttribute("aria-pressed", String(open));
 }
 function closeAllTools() {
   for (const name of windows.keys()) setOpen(name, false);
@@ -264,7 +256,7 @@ function createWindow(name) {
 }
 function openEditingWindows() {
   for (const [side, names] of [
-    ["left", ["lab", "tank", "tuning"]],
+    ["left", ["lab", "tank"]],
     ["right", ["food", "diet", "color", "photo"]],
   ]) {
     const dock = document.createElement("div");
@@ -282,6 +274,14 @@ function openEditingWindows() {
   refreshTank();
 }
 function setupLab(el) {
+  const nameInput = el.querySelector("[name=bugName]");
+  nameInput.oninput = () => {
+    if (!draft) {
+      draft = specimen("ellipse", 130, 210, "#65ff93");
+      draft.name = nameInput.value;
+      refreshDraft(el);
+    } else draft.name = nameInput.value;
+  };
   const apply = () => {
     draft ??= specimen("ellipse", 130, 210, "#65ff93");
     draft.w = +el.querySelector("[name=width]").value;
@@ -304,9 +304,10 @@ function setupLab(el) {
   };
   el.querySelector("[data-cmd=add]").onclick = () => {
     if (!validDiet(draft?.diet)) return;
+    const name = draft.name?.trim() || "";
     if (
       state.tank.some(
-        (v) => !v.starter && v.shape === draft.shape && v.w === draft.w && v.h === draft.h &&
+        (v) => !v.starter && (v.name || "") === name && v.shape === draft.shape && v.w === draft.w && v.h === draft.h &&
           Boolean(v.randomColor) === Boolean(draft.randomColor) && (v.randomColor || v.color === draft.color) &&
           JSON.stringify(v.diet)===JSON.stringify(draft.diet),
       )
@@ -314,11 +315,12 @@ function setupLab(el) {
       notify("That variety is already in the tank.");
       return;
     }
-    if (state.tank.length >= 6) {
+    if (state.tank.filter(v => !v.starter).length >= 6) {
       notify("Tank full. Remove a variety to make room.");
       return;
     }
     state.tank.push({
+      name,
       shape: draft.shape,
       w: draft.w,
       h: draft.h,
@@ -328,11 +330,22 @@ function setupLab(el) {
     });
     saveTank();
     refreshTank();
+    const nextDimension = (input, previous) => {
+      const min = Number(input.min);
+      const value = min + Math.floor(Math.random() * (Number(input.max) - min));
+      return value >= previous ? value + 1 : value;
+    };
+    draft.name = "";
+    draft.h = nextDimension(el.querySelector("[name=length]"), draft.h);
+    draft.w = nextDimension(el.querySelector("[name=width]"), draft.w);
+    draft.color = randomColor();
+    refreshDraft(el);
     notify("Variety added to the tank.");
   };
   refreshDraft(el);
 }
 function refreshDraft(el) {
+  el.querySelector("[name=bugName]").value = draft?.name ?? "";
   showVarietyColor(el, draft);
   el.querySelector("[data-cmd=add]").disabled = !validDiet(draft?.diet);
   el.querySelector("[data-cmd=spawn]").disabled = !validDiet(draft?.diet);
@@ -353,9 +366,7 @@ function saveTank() {
   } catch {}
 }
 function restoreTank() {
-  let previousDiet;
   try {
-    previousDiet = JSON.parse(sessionStorage.getItem("buglab-starter-diet"));
     const list = JSON.parse(sessionStorage.getItem("buglab-tank-v1"));
     if (Array.isArray(list))
       state.tank = list
@@ -377,89 +388,26 @@ function restoreTank() {
       }
     }
   } catch {}
-  const previous = Array.isArray(previousDiet) && validDiet(previousDiet) ? previousDiet : [];
-  let diet;
-  if (pageMode === "preview" && previous.length === 3 && previous.every(rule => Object.hasOwn(paintNames,rule))) {
-    diet = previous;
-  } else {
-    diet = starterDiet(previous);
-    try {
-      sessionStorage.setItem("buglab-starter-diet", JSON.stringify(diet));
-    } catch {}
-  }
-  let color = randomColor();
-  try {
-    const saved = sessionStorage.getItem("buglab-starter-color");
-    if (pageMode === "preview" && /^#[0-9a-f]{6}$/i.test(saved)) color = saved;
-    else sessionStorage.setItem("buglab-starter-color", color);
-  } catch {}
-  state.tank.unshift({starter: true, shape: "ellipse", w: 130, h: 210, color, diet});
+  state.tank.unshift(...starterBugs.map(v => ({...structuredClone(v), starter: true})));
 }
-function showVarietyColor(el, variety, changed = () => {}) {
-  const host = el.querySelector(".variety-color");
-  host.replaceChildren();
-  if (!variety) return;
-  host.append($("varietyColorControls").content.cloneNode(true));
-  const [picker, hex, random] = host.querySelectorAll("input");
-  function sync() {
-    picker.value = variety.color;
-    hex.value = variety.color.toUpperCase();
-    random.checked = Boolean(variety.randomColor);
-    picker.disabled = hex.disabled = random.checked;
-  }
-  picker.oninput = () => {
-    variety.color = picker.value;
-    sync();
-    changed();
-  };
-  hex.oninput = () => {
-    const match = /^#?([0-9a-f]{6})$/i.exec(hex.value);
-    if (!match) return;
-    variety.color = picker.value = "#" + match[1].toLowerCase();
-    changed();
-  };
-  hex.onblur = sync;
-  random.onchange = () => {
-    variety.randomColor = random.checked;
-    sync();
-    changed();
-  };
-  sync();
-}
-function preview(cv, b, angle = 0.3) {
-  const w = cv.clientWidth,
-    h = cv.clientHeight;
-  if (!w || !h) return;
-  if (cv.width !== Math.round(w * DPR) || cv.height !== Math.round(h * DPR)) {
-    cv.width = Math.round(w * DPR);
-    cv.height = Math.round(h * DPR);
-  }
-  const c = cv.getContext("2d");
-  c.setTransform(DPR, 0, 0, DPR, 0, 0);
-  c.clearRect(0, 0, w, h);
-  if (b)
-    drawTile(
-      c,
-      b,
-      w / 2,
-      h * 0.51,
-      angle,
-      Math.min(
-        w / (345 + Math.max(0, b.w - 160)),
-        h / (330 + Math.max(0, b.h - 160)),
-      ),
-      1,
-    );
-}
+const tankSpecimens = new WeakMap();
+const tankCardObserver = new ResizeObserver(entries => {
+  for (const {target} of entries) preview(target, tankSpecimens.get(target));
+});
 function refreshTank() {
   const el = windows.get("tank");
   if (!el) return;
-  const grid = el.querySelector(".tank-grid");
-  grid.replaceChildren();
+  const starters = el.querySelector(".starter-grid");
+  const customs = el.querySelector(".custom-grid");
+  tankCardObserver.disconnect();
+  starters.replaceChildren();
+  customs.replaceChildren();
   showVarietyColor(el, null);
-  // Keep all saved varieties accessible when a full tank gains its starter.
-  const slots = Math.max(6, state.tank.length);
+  const slots = starterBugs.length + 6;
   for (let i = 0; i < slots; i++) {
+    const isStarter = i < starterBugs.length;
+    const grid = isStarter ? starters : customs;
+    const number = isStarter ? i + 1 : i - starterBugs.length + 1;
     const slot = document.createElement("div");
     slot.className = "slot";
     slot.style.background =
@@ -468,47 +416,66 @@ function refreshTank() {
       const v = state.tank[i],
         cv = document.createElement("canvas");
       cv.className = "specimen";
-      cv.setAttribute("aria-label", v.starter ? "Starter spider" : v.shape + " variety");
-      slot.append(cv);
-      const label = document.createElement("span");
-      label.className = "diet-label";
-      label.textContent = v.diet==="random" ? "Random at birth" : v.diet?.map(labelRule).join(" › ") || "Choose diet in lab";
-      if (v.starter) label.textContent = "Starter · " + label.textContent;
-      label.title = label.textContent;
-      slot.append(label);
-      const rem = document.createElement("button");
-      rem.className = "remove";
-      rem.textContent = "×";
-      rem.setAttribute("aria-label", "Remove variety " + (i + 1));
-      rem.onclick = () => {
-        state.tank.splice(i, 1);
-        saveTank();
-        refreshTank();
+      const cardName = v.starter ? starterName(v, number) : v.name;
+      cv.setAttribute("aria-label", cardName || v.shape + " variety");
+      const pick = document.createElement("button");
+      pick.type = "button";
+      pick.className = "tank-pick";
+      pick.setAttribute("aria-label", "Select " + (v.name?.trim() || (v.starter ? "starter " : "variety ") + number));
+      pick.setAttribute("aria-pressed", String(v === state.selectedVariety));
+      pick.onclick = () => {
+        state.selectedVariety = v;
+        for (const card of el.querySelectorAll(".tank-pick"))
+          card.setAttribute("aria-pressed", String(card === pick));
+        if (state.foodMode) $("foodMode").click();
+        if (state.oilMode) $("oilMode").click();
+        if ($("panTool").ariaPressed === "true") $("panTool").click();
+        notify("Click the canvas to spawn this variety.");
       };
-      slot.append(rem);
+      slot.append(pick);
+      pick.append(cv);
+      if (cardName) {
+        const label = document.createElement("span");
+        label.className = "tank-card-name";
+        label.textContent = cardName;
+        label.title = label.textContent;
+        pick.append(label);
+      }
       const b = specimen(v.shape, v.w, v.h, v.color);
       if (!v.starter) {
+        const rem = document.createElement("button");
+        rem.className = "remove";
+        rem.textContent = "×";
+        rem.setAttribute("aria-label", "Remove variety " + number);
+        rem.onclick = () => {
+          state.tank.splice(i, 1);
+          if (state.selectedVariety === v) state.selectedVariety = state.tank[0] ?? null;
+          saveTank();
+          refreshTank();
+        };
+        slot.append(rem);
         const edit = document.createElement("button");
         edit.className = "edit-variety-color";
         edit.textContent = "Color";
-        edit.setAttribute("aria-label", "Edit color of variety " + (i+1));
+        edit.setAttribute("aria-label", "Edit color of variety " + number);
         edit.onclick = () => {
           showVarietyColor(el, v, () => {
             saveTank();
             b.color = v.color;
             preview(cv, b);
           });
-          el.querySelector(".variety-color legend").textContent = "Variety " + (i+1) + " color at birth";
+          el.querySelector(".variety-color legend").textContent = "Variety " + number + " color at birth";
           el.querySelector(".variety-color").scrollIntoView({block:"nearest"});
         };
         slot.append(edit);
       }
-      requestAnimationFrame(() => preview(cv, b));
+      tankSpecimens.set(cv, b);
+      tankCardObserver.observe(cv);
     }
     grid.append(slot);
   }
   el.querySelector(".tank-count").textContent =
-    state.tank.length + " / " + slots + " varieties";
+    (state.tank.length - starterBugs.length) + " / 6 custom varieties";
 }
 function setupPicker(el) {
   const box = el.querySelector(".rgb");
@@ -593,9 +560,12 @@ async function init() {
     resetDraft();
     state.ready = true;
     if (pageMode === "tuning") toggleWindow("tuning");
-    if (pageMode === "preview" && validDiet(state.tank[0]?.diet)) spawn(W/2,H/2);
+    if (pageMode === "preview" && validDiet(state.tank[0]?.diet)) {
+      state.selectedVariety = state.tank[0];
+      spawn(W/2,H/2);
+    }
     else if(pageMode !== "tuning" && pageMode !== "preview") openEditingWindows();
-    notify("Choose a diet in the Spider Lab to spawn a spider.", 3400);
+    if (pageMode === "plate") notify("Select a Bug Tank card, then click the canvas to spawn.", 3400);
     requestAnimationFrame(tick);
   } catch (error) {
     notify(

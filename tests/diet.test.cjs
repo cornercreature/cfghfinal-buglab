@@ -59,37 +59,23 @@ test("ranked birth diet, independent reordering and edible targets", () =>
     await page.waitForFunction(() => state.selected.idleTime !== null);
   }, path.resolve(__dirname, "../game")));
 
-test("tank starter gets a new ranked diet on reload and keeps saved varieties", () =>
+test("six starter designs persist across reloads alongside six custom slots", () =>
   runCheck(async (browser, url) => {
     const page = await browser.newPage();
-    // Exercise the case where the random draw repeats on refresh.
-    await page.addInitScript(() => { Math.random = () => 0.4; });
     await page.goto(url);
-    const starter = page.getByLabel("Starter spider");
-    await starter.waitFor();
-    const firstDiet = await page.evaluate(() => state.tank[0].diet);
-    assert.equal(firstDiet.length, 3);
-    assert(await page.evaluate(() => validDiet(state.tank[0].diet)));
+    const starters = page.locator(".starter-grid .tank-pick");
+    await starters.first().waitFor();
+    assert.equal(await starters.count(), 6);
+    assert.equal(await page.locator(".starter-grid .remove").count(), 0);
+    const first = await page.evaluate(() => state.tank.slice());
+    assert.equal(new Set(first.map(v => JSON.stringify(v))).size, 6);
     await page.evaluate(() => {
-      state.tank.push({shape:"rectangle", w:90, h:150, color:"#112233", diet:["Z"]});
+      for (let i = 0; i < 6; i++) state.tank.push({shape:"rectangle", w:90+i, h:150, color:"#112233", diet:["Z"]});
       saveTank();
     });
     await page.reload();
-    await starter.waitFor();
-    const result = await page.evaluate(() => {
-      const [starter, saved] = state.tank;
-      const count = state.bugs.length;
-      spawn(120, 120, starter);
-      return {count, varieties:state.tank.length, saved:saved.diet, diet:starter.diet,
-        valid:validDiet(starter.diet), born:state.bugs[0].diet};
-    });
-    assert.equal(result.count, 0);
-    assert.equal(result.varieties, 2);
-    assert.deepEqual(result.saved, ["Z"]);
-    assert(result.valid);
-    assert.equal(result.diet.length, 3);
-    const textures = ["flat","metal","marker","pencil","pixel"];
-    assert([...firstDiet,...result.diet].every(rule => textures.includes(rule)));
-    assert.equal(result.diet.filter(rule => firstDiet.includes(rule)).length, 1);
-    assert.deepEqual(result.born, result.diet);
+    await starters.first().waitFor();
+    assert.deepEqual(await page.evaluate(() => state.tank.filter(v => v.starter)), first);
+    assert.equal(await page.locator(".custom-grid .tank-pick").count(), 6);
+    assert.equal(await page.evaluate(() => state.bugs.length), 0);
   }, path.resolve(__dirname, "../game")));

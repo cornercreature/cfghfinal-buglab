@@ -2,10 +2,12 @@
 const paintNames = {flat:"Flat Color", metal:"Metal", marker:"Marker", pencil:"Pencil", pixel:"Pixel"};
 const letterGroups = {vowels:"AEIOU", consonants:"BCDFGHJKLMNPQRSTVWXYZ"};
 const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+const digits = "0123456789";
+const alphabetFood = alphabet + digits;
 function validRule(rule) {
   return typeof rule === "string" && (Object.hasOwn(paintNames,rule) ||
-    Object.hasOwn(letterGroups,rule) || /^[A-Z]$/.test(rule) ||
-    (/^[A-Z]-[A-Z]$/.test(rule) && rule[0] < rule[2]));
+    Object.hasOwn(letterGroups,rule) || /^[A-Z0-9]$/.test(rule) ||
+    (/^(?:[A-Z]-[A-Z]|[0-9]-[0-9])$/.test(rule) && rule[0] < rule[2]));
 }
 function validDiet(diet) {
   return diet === "random" || (Array.isArray(diet) && diet.length >= 1 && diet.length <= 3 &&
@@ -15,18 +17,11 @@ function drawRules(pool, length) {
   return Array.from({length}, () =>
     pool.splice(Math.floor(Math.random()*pool.length),1)[0]);
 }
-function starterDiet(previous) {
-  const textures = Object.keys(paintNames);
-  const fresh = textures.filter(rule => !previous.includes(rule));
-  const choices = drawRules(fresh, Math.min(3, fresh.length));
-  const returning = textures.filter(rule => previous.includes(rule));
-  choices.push(...drawRules(returning, 3-choices.length));
-  return drawRules(choices, 3);
-}
 function randomDiet() {
-  const start = Math.floor(Math.random()*25);
-  const end = start+1+Math.floor(Math.random()*(25-start));
-  const pool = [...Object.keys(paintNames), ...Object.keys(letterGroups), ...alphabet, alphabet[start]+"-"+alphabet[end]];
+  const symbols = Math.random() < 0.5 ? alphabet : digits;
+  const start = Math.floor(Math.random()*(symbols.length-1));
+  const end = start+1+Math.floor(Math.random()*(symbols.length-1-start));
+  const pool = [...Object.keys(paintNames), ...Object.keys(letterGroups), ...alphabetFood, symbols[start]+"-"+symbols[end]];
   return drawRules(pool, 1+Math.floor(Math.random()*3));
 }
 function labelRule(rule) {
@@ -99,6 +94,8 @@ function dietDropdown(name, id, choices, selected, commit) {
     }
     if (!menu.childElementCount) menu.textContent = "No matches";
     const box = input.getBoundingClientRect();
+    menu.dataset.anchorTop = box.top;
+    menu.dataset.anchorLeft = box.left;
     const below = window.innerHeight - box.bottom - 6;
     const above = box.top - 6;
     const up = below < 180 && above > below;
@@ -165,7 +162,10 @@ function dietDropdown(name, id, choices, selected, commit) {
 // A scrolled or resized panel moves the field away from its open menu.
 function dismissDietDropdown(event) {
   const menu = document.querySelector(".diet-options:popover-open");
-  if (menu && !menu.contains(event.target)) menu.previousElementSibling.blur();
+  if (!menu || menu.contains(event.target)) return;
+  const input = menu.previousElementSibling;
+  const box = input.getBoundingClientRect();
+  if (box.top !== Number(menu.dataset.anchorTop) || box.left !== Number(menu.dataset.anchorLeft)) input.blur();
 }
 document.addEventListener("scroll", dismissDietDropdown, true);
 window.addEventListener("resize", () => document.querySelector(".diet-options:popover-open")?.previousElementSibling.blur());
@@ -219,22 +219,27 @@ function showDietEditor(host, diet, change, lab) {
         host.querySelector('[aria-label="'+name+'"]')?.focus({preventScroll:true});
       }));
     }
-    const kind = rule.length===1 ? "letter" : rule.includes("-") ? "range" : rule;
-    const kinds = ["vowels","consonants","letter","range",...Object.keys(paintNames)];
+    const numeric = digits.includes(rule[0]);
+    let kind = rule;
+    if (rule.length === 1) kind = numeric ? "digit" : "letter";
+    if (rule.includes("-")) kind = numeric ? "digitRange" : "range";
+    const kinds = ["vowels","consonants","letter","range","digit","digitRange",...Object.keys(paintNames)];
     combobox("Food preference", kinds.map(key=>[key,
-      ({letter:"Single letter",range:"Letter range"})[key] ?? labelRule(key)]), kind, key=>{
+      ({letter:"Single letter",range:"Letter range",digit:"Single digit",digitRange:"Digit range"})[key] ?? labelRule(key)]), kind, key=>{
       if (key==="letter") return Array.from(alphabet).find(ch=>!other.includes(ch));
       if (key==="range") return ["A-J","A-M","A-Z"].find(range=>!other.includes(range));
+      if (key==="digit") return Array.from(digits).find(ch=>!other.includes(ch));
+      if (key==="digitRange") return ["0-9","0-4","5-9"].find(range=>!other.includes(range));
       return key;
     }, key=>other.includes(key));
-    const letters = Array.from(alphabet,ch=>[ch,ch]);
-    if (kind==="letter") {
-      combobox("Letter", letters, rule, ch=>ch, ch=>other.includes(ch));
-    } else if (kind==="range") {
-      combobox("First letter", letters, rule[0], ch=>ch+"-"+rule[2],
+    const choices = Array.from(numeric ? digits : alphabet, ch=>[ch,ch]);
+    if (kind==="letter" || kind==="digit") {
+      combobox(numeric ? "Digit" : "Letter", choices, rule, ch=>ch, ch=>other.includes(ch));
+    } else if (kind==="range" || kind==="digitRange") {
+      combobox(numeric ? "First digit" : "First letter", choices, rule[0], ch=>ch+"-"+rule[2],
         ch=>ch>=rule[2] || other.includes(ch+"-"+rule[2]));
       fields.append("–");
-      combobox("Last letter", letters, rule[2], ch=>rule[0]+"-"+ch,
+      combobox(numeric ? "Last digit" : "Last letter", choices, rule[2], ch=>rule[0]+"-"+ch,
         ch=>ch<=rule[0] || other.includes(rule[0]+"-"+ch));
     }
     const actions = document.createElement("div");
