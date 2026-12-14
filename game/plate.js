@@ -6,6 +6,7 @@ const scene = $("scene"),
   trailCtx = trailLayer.getContext("2d");
 const state = {
   bugs: [],
+  showSpiders: true,
   food: [],
   tank: [],
   selectedVariety: null,
@@ -371,7 +372,7 @@ function drawTrails(c, spiders) {
   }
   c.restore();
 }
-function drawScene(c, photo = false, spiders = state.bugs) {
+function drawScene(c, photo = false, spiders = state.showSpiders ? state.bugs : []) {
   drawTrails(photo ? c : trailCtx, spiders);
   c.save();
   c.setTransform(DPR, 0, 0, DPR, 0, 0);
@@ -383,7 +384,7 @@ function drawScene(c, photo = false, spiders = state.bugs) {
     drawTile(c, b, p.x, p.y, p.a, p.s, p.alpha);
   }
   const h = state.hold;
-  if (h && !photo) {
+  if (h && !photo && state.showSpiders) {
     const p = pose(h.b),
       elapsed = (performance.now() - h.start) / 1000,
       from = h.from;
@@ -409,6 +410,7 @@ const hitCanvas = document.createElement("canvas");
 hitCanvas.width = hitCanvas.height = 5;
 const hitCtx = hitCanvas.getContext("2d", { willReadFrequently: true });
 function hitBug(x, y) {
+  if (!state.showSpiders) return null;
   for (let i = state.bugs.length - 1; i >= 0; i--) {
     const b = state.bugs[i],
       p = pose(b);

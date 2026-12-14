@@ -65,6 +65,10 @@ function setupCamera() {
     btn.ariaPressed=String(btn.ariaPressed!=="true");
     cursor();
   };
+  $("spiderVisibility").onclick = (event) => {
+    state.showSpiders = !state.showSpiders;
+    event.currentTarget.textContent = state.showSpiders ? "Hide spiders" : "Show spiders";
+  };
   $("zoomIn").onclick=()=>zoomAt(W/2,H/2,1.25);
   $("zoomOut").onclick=()=>zoomAt(W/2,H/2,0.8);
   $("zoomValue").onclick=()=>zoomAt(W/2,H/2,1/camera.zoom);

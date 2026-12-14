@@ -497,7 +497,7 @@ button:disabled {
 
 #markerFinish, #metalFinish { margin-top:var(--section-gap); }
 
-#cameraTools {
+.canvas-controls {
   --camera-padding: 10px;
   --zoom-inset: 5px;
   position: absolute;
@@ -505,13 +505,22 @@ button:disabled {
   top: 16px;
   z-index: 3;
   display: flex;
+  gap: 8px;
+  pointer-events: none;
+}
+.visibility-tools, #cameraTools {
+  display: flex;
+  pointer-events: auto;
+}
+.visibility-tools { align-items: center; }
+#cameraTools {
   padding-inline-end: calc(var(--camera-padding) - var(--zoom-inset));
   background: white;
   border: 1px solid #ddd;
   border-radius: 9px;
   overflow: hidden;
 }
-#cameraTools button { min-height: 36px; padding: 0 var(--camera-padding); }
+.canvas-controls button { min-height: 36px; padding: 0 var(--camera-padding); }
 #desktop :is(#zoomOut, #zoomIn) {
   width: 36px;
   height: 36px;
